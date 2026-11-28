@@ -1,45 +1,57 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
-import apiClient from '../services/api'; // Importamos tu cliente Axios configurado
+import apiClient from '../services/api';
 import type { User } from '../types';
 
+const TOKEN_KEY = 'retail_token';
+const USER_KEY = 'retail_user';
+
+function loadStoredUser(): User | null {
+  try {
+    const raw = localStorage.getItem(USER_KEY);
+    return raw ? (JSON.parse(raw) as User) : null;
+  } catch {
+    localStorage.removeItem(USER_KEY);
+    return null;
+  }
+}
+
 export const useAuthStore = defineStore('auth', () => {
-  // Ahora iniciamos vacíos, sin datos demo
-  const currentUser = ref<User | null>(null);
-  const token = ref<string | null>(localStorage.getItem('retail_token'));
-  const isAuthenticated = ref<boolean>(!!token.value);
+  const token = ref<string | null>(localStorage.getItem(TOKEN_KEY));
+  const currentUser = ref<User | null>(token.value ? loadStoredUser() : null);
+
+  // Solo está autenticado si existen ambos (token + datos del usuario)
+  const isAuthenticated = computed(() => Boolean(token.value && currentUser.value));
 
   const isAdmin = computed(() => currentUser.value?.role === 'admin');
   const isTrabajador = computed(() => currentUser.value?.role === 'trabajador');
-  const userBranchId = computed(() => currentUser.value?.branchId);
-  const userBranchName = computed(() => currentUser.value?.branchName);
+  const userBranchId = computed(() => currentUser.value?.branchId || '');
+  const userBranchName = computed(() => currentUser.value?.branchName || 'Sin sede');
 
-  // Nueva función Login conectada al Backend Real
-  async function login(email: string, password_hash: string) {
+  async function login(email: string, password: string): Promise<boolean> {
     try {
-      // Hacemos el POST a la API de Node (usamos la misma clave password_hash de tu backend)
-      const response = await apiClient.post('auth/login', { email, password: password_hash });
+      const response = await apiClient.post('auth/login', { email, password });
 
       const apiUser = response.data.user;
       const jwt = response.data.token;
 
-      // Mapeamos lo que devuelve el backend a lo que pide tu frontend
-      currentUser.value = {
+      const mappedUser: User = {
         id: String(apiUser.id),
         name: apiUser.name,
         email: apiUser.email,
         role: apiUser.role,
-        roleTitle: apiUser.role === 'admin' ? 'Gerencia General' : 'Cajero Operativo', // <-- Propiedad agregada
+        roleTitle: apiUser.role === 'admin' ? 'Gerencia General' : 'Cajero Operativo',
         branchId: String(apiUser.branch_id),
-        branchName: apiUser.branch_id === 1 ? 'Sede Central Miraflores' : 'Sede Secundaria',
-        dni: apiUser.dni,
+        branchName: apiUser.branch?.name || apiUser.branch_name || `Sede #${apiUser.branch_id}`,
+        dni: apiUser.dni || '',
         phone: apiUser.phone || ''
       };
 
-      // Guardamos el token real y actualizamos estados
-      isAuthenticated.value = true;
       token.value = jwt;
-      localStorage.setItem('retail_token', jwt);
+      currentUser.value = mappedUser;
+
+      localStorage.setItem(TOKEN_KEY, jwt);
+      localStorage.setItem(USER_KEY, JSON.stringify(mappedUser));
 
       return true;
     } catch (error: any) {
@@ -48,11 +60,11 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  function logout() {
-    isAuthenticated.value = false;
+  function logout(): void {
     token.value = null;
     currentUser.value = null;
-    localStorage.removeItem('retail_token');
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(USER_KEY);
   }
 
   return {

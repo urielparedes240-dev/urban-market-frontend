@@ -1,11 +1,17 @@
-import axios, { type AxiosInstance, type InternalAxiosRequestConfig, type AxiosResponse, AxiosError } from 'axios';
+import axios, {
+  type AxiosInstance,
+  type InternalAxiosRequestConfig,
+  type AxiosResponse,
+  AxiosError
+} from 'axios';
 
-// Cliente Axios configurado para ERP Minimarkets Multi-Sede
 const apiClient: AxiosInstance = axios.create({
   baseURL:
     import.meta.env.VITE_API_URL ||
-    (import.meta.env.DEV ? 'http://localhost:3000/api' : 'https://urban-market-backend-2izk.onrender.com/api'),
-  timeout: 12000,
+    (import.meta.env.DEV
+      ? 'http://localhost:3000/api'
+      : 'https://urban-market-backend-2izk.onrender.com/api'),
+  timeout: import.meta.env.DEV ? 15000 : 45000,
   headers: {
     'Content-Type': 'application/json',
     'Accept': 'application/json',
@@ -29,19 +35,24 @@ apiClient.interceptors.request.use(
 
 // Interceptor para capturar expiración o rechazos 401/403
 apiClient.interceptors.response.use(
-  (response: AxiosResponse) => {
-    return response;
-  },
+  (response: AxiosResponse) => response,
   (error: AxiosError) => {
-    if (error.response?.status === 401) {
+    const status = error.response?.status;
+    const requestUrl = error.config?.url || '';
+    const isLoginRequest = requestUrl.includes('auth/login');
+
+    if (status === 401 && !isLoginRequest) {
       console.warn('[Retail API] Token no válido o expirado.');
       localStorage.removeItem('retail_token');
+      localStorage.removeItem('retail_user');
+
       if (window.location.pathname !== '/login') {
         window.location.href = '/login';
       }
-    } else if (error.response?.status === 403) {
+    } else if (status === 403) {
       console.error('[Retail API] Permiso denegado: El rol actual no tiene acceso.');
     }
+
     return Promise.reject(error);
   }
 );

@@ -138,11 +138,13 @@
 
               <div class="h-24 w-full flex items-center justify-center overflow-hidden rounded-lg bg-slate-100 mb-2">
                 <img 
+                  v-if="prod.image"
                   :src="prod.image" 
                   :alt="prod.name" 
                   class="h-full w-full object-cover group-hover:scale-105 transition-transform" 
                   loading="lazy"
                 />
+                <span v-else class="text-xs font-mono text-slate-400">SIN FOTO</span>
               </div>
 
               <div class="space-y-0.5">
@@ -270,7 +272,7 @@
 
             <div class="flex items-center gap-1.5 shrink-0">
               <button
-                @click="posStore.updateQuantity(item.product.id, item.quantity - 1)"
+                @click="handleUpdateQuantity(item.product.id, item.quantity - 1)"
                 class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold flex items-center justify-center text-sm transition"
               >
                 -
@@ -279,7 +281,7 @@
                 {{ item.quantity }}
               </span>
               <button
-                @click="posStore.updateQuantity(item.product.id, item.quantity + 1)"
+                @click="handleUpdateQuantity(item.product.id, item.quantity + 1)"
                 class="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold flex items-center justify-center text-sm transition"
               >
                 +
@@ -313,7 +315,7 @@
             </div>
             <div v-if="posStore.fastDiscountPercent > 0" class="flex justify-between text-amber-600 font-semibold">
               <span>Descuento aplicado ({{ posStore.fastDiscountPercent }}%):</span>
-              <span class="font-mono">- S/ {{ ((posStore.cartTotal * posStore.fastDiscountPercent) / 100).toFixed(2) }}</span>
+              <span class="font-mono">- S/ {{ posStore.cartDiscountAmount.toFixed(2) }}</span>
             </div>
           </div>
 
@@ -471,7 +473,7 @@
           <button
             type="button"
             @click="confirmarVenta"
-            :disabled="isProcessing || (selectedPaymentMethod === 'efectivo' && vueltoCalculado < 0)"
+            :disabled="isProcessing || (selectedPaymentMethod === 'efectivo' && vueltoCalculado < 0) || (selectedPaymentMethod === 'tarjeta' && !voucherApproved)"
             class="w-full bg-retail-600 hover:bg-retail-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold py-3.5 rounded-xl shadow-md transition flex items-center justify-center gap-2 text-sm focus:ring-4 focus:ring-retail-500/30"
           >
             <CheckCircleIcon v-if="!isProcessing" class="w-5 h-5" />
@@ -554,7 +556,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, onUnmounted } from 'vue';
 import { useAuthStore } from '../stores/authStore';
 import { usePosStore } from '../stores/posStore';
 import { useInventoryStore } from '../stores/inventoryStore';
@@ -599,8 +601,28 @@ const categoriasDisponibles: ProductCategory[] = [
   'Bebidas', 'Abarrotes', 'Snacks', 'Lácteos', 'Panadería', 'Golosinas', 'Limpieza'
 ];
 
-onMounted(() => {
+function handleKeydown(e: KeyboardEvent) {
+  if (e.key === 'F4' && posStore.isShiftOpen && posStore.cart.length > 0 && !showPaymentModal.value) {
+    e.preventDefault();
+    abrirModalCobro('efectivo');
+  }
+}
+
+onMounted(async () => {
+  window.addEventListener('keydown', handleKeydown);
+  try {
+    await Promise.all([
+      posStore.cargarTurnoActivo(),
+      inventoryStore.fetchProducts(false)
+    ]);
+  } catch (err: any) {
+    toastStore.error('Error de Carga', err.message || 'No se pudo sincronizar con el servidor.');
+  }
   if (barcodeInput.value) barcodeInput.value.focus();
+});
+
+onUnmounted(() => {
+  window.removeEventListener('keydown', handleKeydown);
 });
 
 const filteredProducts = computed(() => {
@@ -610,7 +632,7 @@ const filteredProducts = computed(() => {
     const query = searchQuery.value.toLowerCase().trim();
     if (!query) return matchesCat;
 
-    const matchesQuery = 
+    const matchesQuery =
       p.name.toLowerCase().includes(query) ||
       p.barcode.includes(query) ||
       p.sku.toLowerCase().includes(query) ||
@@ -621,7 +643,7 @@ const filteredProducts = computed(() => {
 });
 
 function getBranchStock(prod: RetailProduct): number {
-  return prod.stockByBranch[authStore.userBranchId] ?? 0;
+  return inventoryStore.getStockInBranch(prod, String(authStore.userBranchId));
 }
 
 function getStockBadgeClass(prod: RetailProduct) {
@@ -635,14 +657,23 @@ function handleProductClick(product: RetailProduct) {
   try {
     posStore.addToCart(product, 1);
   } catch (err: any) {
-    toastStore.warning('Caja Cerrada', err.message);
+    toastStore.warning('No se pudo agregar', err.message);
+  }
+}
+
+function handleUpdateQuantity(productId: string, newQty: number) {
+  try {
+    posStore.updateQuantity(productId, newQty);
+  } catch (err: any) {
+    toastStore.warning('Stock Límite', err.message);
   }
 }
 
 function handleBarcodeEnter() {
   if (!searchQuery.value) return;
+  const query = searchQuery.value.trim().toLowerCase();
   const match = inventoryStore.products.find(
-    p => p.barcode === searchQuery.value.trim() || p.sku.toLowerCase() === searchQuery.value.trim().toLowerCase()
+    p => p.status !== 'de_baja' && (p.barcode === query || p.sku.toLowerCase() === query)
   );
 
   if (match) {
@@ -650,7 +681,7 @@ function handleBarcodeEnter() {
     toastStore.info('Producto Escaneado', `${match.name} agregado al ticket.`);
     searchQuery.value = '';
   } else {
-    toastStore.warning('No Encontrado', `No existe producto con código "${searchQuery.value}"`);
+    toastStore.warning('No Encontrado', `No existe producto activo con código "${searchQuery.value}"`);
   }
 }
 
@@ -678,26 +709,31 @@ function getPaymentMethodName(method: PaymentMethod) {
   return 'Yape o Plin';
 }
 
-// LÓGICA DE COBRO ASÍNCRONA (Conectada al Backend Real)
 async function confirmarVenta() {
-  if (invoiceType.value === 'factura' && !clientDocNumber.value) {
-    toastStore.warning('Dato Requerido', 'Para emitir Factura es obligatorio ingresar el RUC de 11 dígitos.');
+  const docClean = clientDocNumber.value.trim();
+
+  if (invoiceType.value === 'factura' && docClean.length !== 11) {
+    toastStore.warning('RUC Inválido', 'Para emitir Factura es obligatorio ingresar un RUC de 11 dígitos.');
     return;
   }
 
-  const clientDocType = invoiceType.value === 'factura' ? 'RUC' : (clientDocNumber.value ? 'DNI' : 'SIN_DOC');
+  if (selectedPaymentMethod.value === 'tarjeta' && !voucherApproved.value) {
+    toastStore.warning('Confirmación Pendiente', 'Debe confirmar que el voucher fue aprobado en el terminal.');
+    return;
+  }
+
+  const clientDocType = invoiceType.value === 'factura' ? 'RUC' : (docClean ? 'DNI' : 'SIN_DOC');
 
   try {
     isProcessing.value = true;
 
-    // Llamamos al store esperando la respuesta de Node.js
     const sale = await posStore.procesarVenta({
       paymentMethod: selectedPaymentMethod.value,
-      amountPaid: amountPaid.value,
+      amountPaid: selectedPaymentMethod.value === 'efectivo' ? amountPaid.value : posStore.cartTotal,
       invoiceType: invoiceType.value,
       clientDocType,
-      clientDocNumber: clientDocNumber.value || undefined,
-      clientName: clientName.value || undefined
+      clientDocNumber: docClean || undefined,
+      clientName: clientName.value.trim() || undefined
     });
 
     showPaymentModal.value = false;

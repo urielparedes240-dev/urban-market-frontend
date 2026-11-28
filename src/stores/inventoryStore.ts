@@ -1,439 +1,301 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
-import type { RetailProduct, StockTransfer, ProductCategory } from '../types';
+import type { RetailProduct, StockTransfer } from '../types';
+import apiClient from '../services/api';
 
-export const INITIAL_PRODUCTS: RetailProduct[] = [
-  {
-    id: 'prod-001',
-    sku: 'BEB-0101',
-    barcode: '7750106001201',
-    name: 'Coca Cola Sin Azúcar 1.5 L',
-    brand: 'The Coca-Cola Company',
-    category: 'Bebidas',
-    unit: 'Botella',
-    price: 8.50,
-    cost: 5.80,
-    image: 'https://images.unsplash.com/photo-1622483767028-3f66f32aef97?auto=format&fit=crop&w=300&q=80',
-    minStock: 20,
-    stockByBranch: {
-      'sede-miraflores': 64,
-      'sede-san-isidro': 38,
-      'sede-surco': 45,
-      'sede-los-olivos': 52
-    },
-    isFastSale: true
-  },
-  {
-    id: 'prod-002',
-    sku: 'BEB-0102',
-    barcode: '7750106001300',
-    name: 'Inca Kola Regular 1.5 L',
-    brand: 'Corporación Lindley',
-    category: 'Bebidas',
-    unit: 'Botella',
-    price: 8.50,
-    cost: 5.75,
-    image: 'https://images.unsplash.com/photo-1581009146145-b5ef050c2e1e?auto=format&fit=crop&w=300&q=80',
-    minStock: 25,
-    stockByBranch: {
-      'sede-miraflores': 82,
-      'sede-san-isidro': 54,
-      'sede-surco': 60,
-      'sede-los-olivos': 78
-    },
-    isFastSale: true
-  },
-  {
-    id: 'prod-003',
-    sku: 'BEB-0103',
-    barcode: '7751271000142',
-    name: 'Agua Mineral San Mateo Sin Gas 600 ml',
-    brand: 'Backus',
-    category: 'Bebidas',
-    unit: 'Botella',
-    price: 2.80,
-    cost: 1.40,
-    image: 'https://images.unsplash.com/photo-1548839140-29a749e1bc4e?auto=format&fit=crop&w=300&q=80',
-    minStock: 30,
-    stockByBranch: {
-      'sede-miraflores': 95,
-      'sede-san-isidro': 42,
-      'sede-surco': 55,
-      'sede-los-olivos': 70
-    },
-    isFastSale: true
-  },
-  {
-    id: 'prod-004',
-    sku: 'LAC-0201',
-    barcode: '7750150001015',
-    name: 'Leche Evaporada Gloria Azul 400 g',
-    brand: 'Gloria',
-    category: 'Lácteos',
-    unit: 'Lata',
-    price: 4.60,
-    cost: 3.45,
-    image: 'https://images.unsplash.com/photo-1550583724-b2692b85b150?auto=format&fit=crop&w=300&q=80',
-    minStock: 40,
-    stockByBranch: {
-      'sede-miraflores': 110,
-      'sede-san-isidro': 28, // Crítico
-      'sede-surco': 65,
-      'sede-los-olivos': 92
-    },
-    isFastSale: true
-  },
-  {
-    id: 'prod-005',
-    sku: 'LAC-0202',
-    barcode: '7750150004504',
-    name: 'Yogurt Gloria Fresa Parcialmente Descremado 1 kg',
-    brand: 'Gloria',
-    category: 'Lácteos',
-    unit: 'Botella',
-    price: 7.20,
-    cost: 5.10,
-    image: 'https://images.unsplash.com/photo-1488477181946-6428a0291777?auto=format&fit=crop&w=300&q=80',
-    minStock: 15,
-    stockByBranch: {
-      'sede-miraflores': 32,
-      'sede-san-isidro': 18,
-      'sede-surco': 22,
-      'sede-los-olivos': 29
-    },
-    isFastSale: false
-  },
-  {
-    id: 'prod-006',
-    sku: 'ABA-0301',
-    barcode: '7750243003012',
-    name: 'Arroz Extra Costeño Bolsa 1 kg',
-    brand: 'Costeño',
-    category: 'Abarrotes',
-    unit: 'Bolsa',
-    price: 5.40,
-    cost: 4.10,
-    image: 'https://images.unsplash.com/photo-1586201375761-83865001e31c?auto=format&fit=crop&w=300&q=80',
-    minStock: 50,
-    stockByBranch: {
-      'sede-miraflores': 85,
-      'sede-san-isidro': 45,
-      'sede-surco': 70,
-      'sede-los-olivos': 130
-    },
-    isFastSale: true
-  },
-  {
-    id: 'prod-007',
-    sku: 'ABA-0302',
-    barcode: '7750885002010',
-    name: 'Aceite Vegetal Primor Clásico 900 ml',
-    brand: 'Alicorp',
-    category: 'Abarrotes',
-    unit: 'Botella',
-    price: 9.80,
-    cost: 7.50,
-    image: 'https://images.unsplash.com/photo-1474979266404-7eaacbcd87c5?auto=format&fit=crop&w=300&q=80',
-    minStock: 25,
-    stockByBranch: {
-      'sede-miraflores': 48,
-      'sede-san-isidro': 24, // Crítico
-      'sede-surco': 33,
-      'sede-los-olivos': 55
-    },
-    isFastSale: true
-  },
-  {
-    id: 'prod-008',
-    sku: 'ABA-0303',
-    barcode: '7750885005523',
-    name: 'Atún Primor Trozos en Aceite Vegetal 170 g',
-    brand: 'Primor',
-    category: 'Abarrotes',
-    unit: 'Lata',
-    price: 6.50,
-    cost: 4.60,
-    image: 'https://images.unsplash.com/photo-1534483509719-3feaee7c30da?auto=format&fit=crop&w=300&q=80',
-    minStock: 30,
-    stockByBranch: {
-      'sede-miraflores': 72,
-      'sede-san-isidro': 35,
-      'sede-surco': 40,
-      'sede-los-olivos': 80
-    },
-    isFastSale: true
-  },
-  {
-    id: 'prod-009',
-    sku: 'PAN-0401',
-    barcode: '7750650001019',
-    name: 'Pan de Molde Bimbo Blanco Grande 770 g',
-    brand: 'Bimbo',
-    category: 'Panadería',
-    unit: 'Bolsa',
-    price: 8.90,
-    cost: 6.70,
-    image: 'https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=300&q=80',
-    minStock: 15,
-    stockByBranch: {
-      'sede-miraflores': 22,
-      'sede-san-isidro': 14, // Crítico
-      'sede-surco': 19,
-      'sede-los-olivos': 25
-    },
-    isFastSale: true
-  },
-  {
-    id: 'prod-010',
-    sku: 'SNK-0501',
-    barcode: '7750031002014',
-    name: 'Papas Lays Clásicas Onduladas 160 g',
-    brand: 'Frito Lay',
-    category: 'Snacks',
-    unit: 'Bolsa',
-    price: 6.80,
-    cost: 4.90,
-    image: 'https://images.unsplash.com/photo-1566478989037-eec170784d0b?auto=format&fit=crop&w=300&q=80',
-    minStock: 20,
-    stockByBranch: {
-      'sede-miraflores': 45,
-      'sede-san-isidro': 28,
-      'sede-surco': 32,
-      'sede-los-olivos': 50
-    },
-    isFastSale: true
-  },
-  {
-    id: 'prod-011',
-    sku: 'GOL-0601',
-    barcode: '7622210100124',
-    name: 'Galletas Oreo Original Paquete x6 tubos',
-    brand: 'Mondelēz',
-    category: 'Golosinas',
-    unit: 'Pack',
-    price: 5.50,
-    cost: 3.80,
-    image: 'https://images.unsplash.com/photo-1558961363-fa8fdf82db35?auto=format&fit=crop&w=300&q=80',
-    minStock: 25,
-    stockByBranch: {
-      'sede-miraflores': 58,
-      'sede-san-isidro': 31,
-      'sede-surco': 40,
-      'sede-los-olivos': 62
-    },
-    isFastSale: true
-  },
-  {
-    id: 'prod-012',
-    sku: 'LIM-0701',
-    barcode: '7750243009021',
-    name: 'Detergente en Polvo Ariel Doble Poder 1 kg',
-    brand: 'Procter & Gamble',
-    category: 'Limpieza',
-    unit: 'Bolsa',
-    price: 13.50,
-    cost: 9.90,
-    image: 'https://images.unsplash.com/photo-1583947215259-38e31be8751f?auto=format&fit=crop&w=300&q=80',
-    minStock: 20,
-    stockByBranch: {
-      'sede-miraflores': 36,
-      'sede-san-isidro': 19, // Crítico
-      'sede-surco': 28,
-      'sede-los-olivos': 42
-    },
-    isFastSale: false
-  }
-];
+// Convierte el formato de Prisma (inventory[]) al formato de tu frontend (stockByBranch)
+function mapBackendProduct(dbProd: any): RetailProduct {
+  const stockByBranch: Record<string, number> = {};
 
-export const INITIAL_TRANSFERS: StockTransfer[] = [
-  {
-    id: 'trf-001',
-    code: 'TRF-2026-0041',
-    originBranchId: 'sede-miraflores',
-    destBranchId: 'sede-san-isidro',
-    date: '2026-09-25 10:30',
-    productId: 'prod-004',
-    productName: 'Leche Evaporada Gloria Azul 400 g',
-    quantity: 30,
-    status: 'COMPLETADO',
-    responsible: 'Ing. Carlos Mendoza',
-    guideNumber: 'T001-000142'
-  },
-  {
-    id: 'trf-002',
-    code: 'TRF-2026-0042',
-    originBranchId: 'sede-miraflores',
-    destBranchId: 'sede-surco',
-    date: '2026-09-25 14:15',
-    productId: 'prod-007',
-    productName: 'Aceite Vegetal Primor Clásico 900 ml',
-    quantity: 15,
-    status: 'EN_TRANSITO',
-    responsible: 'Renzo Palacios',
-    guideNumber: 'T001-000143'
+  if (Array.isArray(dbProd.inventory)) {
+    dbProd.inventory.forEach((inv: any) => {
+      stockByBranch[String(inv.branch_id)] = Number(inv.stock_quantity || 0);
+    });
   }
-];
+
+  return {
+    id: String(dbProd.id),
+    sku: dbProd.sku,
+    barcode: dbProd.barcode || '',
+    name: dbProd.name,
+    brand: dbProd.brand || '',
+    category: dbProd.category,
+    unit: dbProd.unit || 'Unidad',
+    price: Number(dbProd.price),
+    cost: Number(dbProd.cost),
+    image: dbProd.image || '',
+    minStock: Number(dbProd.min_stock ?? 10),
+    stockByBranch,
+    isFastSale: Boolean(dbProd.is_fast_sale ?? false),
+    status: dbProd.status === false ? 'de_baja' : 'activo',
+    deactivationReason: dbProd.deactivation_reason || undefined,
+    deactivationDate: dbProd.updated_at ? String(dbProd.updated_at).replace('T', ' ').substring(0, 16) : undefined
+  };
+}
+
+function mapBackendTransfer(dbTrf: any): StockTransfer {
+  return {
+    id: String(dbTrf.id),
+    code: dbTrf.code,
+    originBranchId: String(dbTrf.origin_branch_id),
+    destBranchId: String(dbTrf.dest_branch_id),
+    date: dbTrf.created_at ? String(dbTrf.created_at).replace('T', ' ').substring(0, 16) : '',
+    productId: String(dbTrf.product_id),
+    productName: dbTrf.product?.name || `Producto #${dbTrf.product_id}`,
+    quantity: Number(dbTrf.quantity),
+    status: dbTrf.status || 'COMPLETADO',
+    responsible: dbTrf.responsible?.name || 'Administrador',
+    guideNumber: dbTrf.guide_number || ''
+  };
+}
 
 export const useInventoryStore = defineStore('inventory', () => {
-  const products = ref<RetailProduct[]>([...INITIAL_PRODUCTS]);
-  const transfers = ref<StockTransfer[]>([...INITIAL_TRANSFERS]);
+  const products = ref<RetailProduct[]>([]);
+  const transfers = ref<StockTransfer[]>([]);
   const selectedCategory = ref<string>('all');
+  const isLoading = ref<boolean>(false);
 
   const totalCatalogItems = computed(() => products.value.length);
 
-  // Calcula el stock total consolidado de un producto sumando todas las sedes
+  // --- GETTERS / HELPERS ---
   function getTotalStock(product: RetailProduct): number {
     return Object.values(product.stockByBranch).reduce((acc, val) => acc + val, 0);
   }
 
-  // Stock para una sede en particular
   function getStockInBranch(product: RetailProduct, branchId: string): number {
-    return product.stockByBranch[branchId] ?? 0;
+    return product.stockByBranch[String(branchId)] ?? 0;
   }
 
-  // Estado del stock en una sede (o consolidado)
   function getStockStatus(product: RetailProduct, branchId?: string): 'optimo' | 'critico' | 'agotado' {
-    const stock = branchId && branchId !== 'all' ? getStockInBranch(product, branchId) : getTotalStock(product);
+    const stock = branchId && branchId !== 'all'
+      ? getStockInBranch(product, branchId)
+      : getTotalStock(product);
     if (stock <= 0) return 'agotado';
     if (stock <= product.minStock) return 'critico';
     return 'optimo';
   }
 
-  // Descontar inventario al vender en el POS
-  function decrementStock(branchId: string, productId: string, quantity: number) {
-    const prod = products.value.find(p => p.id === productId);
-    if (prod && prod.stockByBranch[branchId] !== undefined) {
-      prod.stockByBranch[branchId] = Math.max(0, prod.stockByBranch[branchId] - quantity);
+  // --- LECTURA DESDE BACKEND ---
+  async function fetchProducts(includeInactive = false): Promise<void> {
+    isLoading.value = true;
+    try {
+      const response = await apiClient.get('productos', {
+        params: { includeInactive }
+      });
+      const list = Array.isArray(response.data) ? response.data : response.data.products || [];
+      products.value = list.map(mapBackendProduct);
+    } catch (error: any) {
+      console.error('Error al cargar productos:', error);
+      throw new Error(error.response?.data?.error || 'No se pudo cargar el catálogo de productos.');
+    } finally {
+      isLoading.value = false;
     }
   }
 
-  // Ajuste manual simple
-  function adjustStock(branchId: string, productId: string, newStock: number, reason: string) {
-    const prod = products.value.find(p => p.id === productId);
-    if (prod) {
-      prod.stockByBranch[branchId] = newStock;
+  async function fetchTransfers(): Promise<void> {
+    isLoading.value = true;
+    try {
+      const response = await apiClient.get('inventario/traslados');
+      const list = response.data.transfers || [];
+      transfers.value = list.map(mapBackendTransfer);
+    } catch (error: any) {
+      console.error('Error al cargar traslados:', error);
+      throw new Error(error.response?.data?.error || 'No se pudo cargar el historial de traslados.');
+    } finally {
+      isLoading.value = false;
     }
   }
 
-  // Ajuste de stock físico multi-sede (una o más sedes, sumar, restar o fijar exacto)
-  function adjustStockMulti(
-    productId: string, 
-    branchIds: string[], 
-    mode: 'set' | 'add' | 'subtract', 
-    amount: number, 
-    reason: string
-  ) {
-    const prod = products.value.find(p => p.id === productId);
-    if (!prod) return false;
+  // --- ACTUALIZACIÓN LOCAL POST-VENTA (Usado por posStore.ts) ---
+  function decrementStock(branchId: string, productId: string, quantity: number): void {
+    const prod = products.value.find(p => p.id === String(productId));
+    const bId = String(branchId);
+    if (prod && prod.stockByBranch[bId] !== undefined) {
+      prod.stockByBranch[bId] = Math.max(0, prod.stockByBranch[bId] - quantity);
+    }
+  }
 
-    branchIds.forEach(branchId => {
-      const current = prod.stockByBranch[branchId] || 0;
-      if (mode === 'set') {
-        prod.stockByBranch[branchId] = Math.max(0, amount);
-      } else if (mode === 'add') {
-        prod.stockByBranch[branchId] = current + Math.max(0, amount);
-      } else if (mode === 'subtract') {
-        prod.stockByBranch[branchId] = Math.max(0, current - Math.max(0, amount));
+  // --- CRUD PRODUCTOS ---
+  async function addProduct(
+    payload: Omit<RetailProduct, 'id'>,
+    initialStock?: number,
+    branchId?: string
+  ): Promise<RetailProduct> {
+    isLoading.value = true;
+    try {
+      const response = await apiClient.post('productos', {
+        sku: payload.sku,
+        barcode: payload.barcode,
+        name: payload.name,
+        brand: payload.brand,
+        category: payload.category,
+        price: payload.price,
+        cost: payload.cost,
+        initial_stock: initialStock,
+        branch_id: branchId ? Number(branchId) : undefined
+      });
+
+      const created = mapBackendProduct(response.data.product);
+      products.value.unshift(created);
+      return created;
+    } catch (error: any) {
+      console.error('Error al crear producto:', error);
+      throw new Error(error.response?.data?.error || 'Error al registrar el producto.');
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
+  async function updateProduct(id: string, updates: Partial<RetailProduct>): Promise<RetailProduct> {
+    isLoading.value = true;
+    try {
+      const response = await apiClient.put(`productos/${id}`, {
+        sku: updates.sku,
+        barcode: updates.barcode,
+        name: updates.name,
+        brand: updates.brand,
+        category: updates.category,
+        price: updates.price,
+        cost: updates.cost
+      });
+
+      const updated = mapBackendProduct(response.data.product);
+      const index = products.value.findIndex(p => p.id === String(id));
+      if (index !== -1) {
+        products.value[index] = updated;
       }
-    });
-
-    return true;
-  }
-
-  // Crear nuevo producto en el catálogo
-  function addProduct(payload: Omit<RetailProduct, 'id'>): RetailProduct {
-    const newId = `prod-${Date.now()}`;
-    const newProduct: RetailProduct = {
-      ...payload,
-      id: newId,
-      status: 'activo',
-      stockByBranch: payload.stockByBranch || {
-        'sede-miraflores': 0,
-        'sede-san-isidro': 0,
-        'sede-surco': 0,
-        'sede-los-olivos': 0
-      }
-    };
-    products.value.unshift(newProduct);
-    return newProduct;
-  }
-
-  // Modificar producto existente
-  function updateProduct(id: string, updates: Partial<RetailProduct>) {
-    const index = products.value.findIndex(p => p.id === id);
-    if (index !== -1) {
-      products.value[index] = {
-        ...products.value[index],
-        ...updates
-      };
-      return products.value[index];
+      return updated;
+    } catch (error: any) {
+      console.error('Error al actualizar producto:', error);
+      throw new Error(error.response?.data?.error || 'Error al actualizar el producto.');
+    } finally {
+      isLoading.value = false;
     }
-    return null;
   }
 
-  // Dar de baja o reactivar producto (no elimina, cambia estado para auditoría y lo oculta del POS)
-  function toggleProductStatus(id: string, reason?: string) {
-    const prod = products.value.find(p => p.id === id);
-    if (prod) {
-      if (prod.status === 'de_baja') {
-        prod.status = 'activo';
-        prod.deactivationReason = undefined;
-        prod.deactivationDate = undefined;
-      } else {
-        prod.status = 'de_baja';
-        prod.deactivationReason = reason || 'Dado de baja por administración';
-        prod.deactivationDate = new Date().toISOString().replace('T', ' ').substring(0, 16);
+  async function toggleProductStatus(id: string, reason?: string): Promise<string> {
+    const prod = products.value.find(p => p.id === String(id));
+    if (!prod) throw new Error('Producto no encontrado.');
+
+    const willBeActive = prod.status === 'de_baja';
+
+    isLoading.value = true;
+    try {
+      const response = await apiClient.put(`productos/${id}`, {
+        status: willBeActive,
+        deactivation_reason: willBeActive ? undefined : (reason || 'Dado de baja por administración')
+      });
+
+      const updated = mapBackendProduct(response.data.product);
+      const index = products.value.findIndex(p => p.id === String(id));
+      if (index !== -1) {
+        products.value[index] = updated;
       }
-      return prod.status;
+      return updated.status || 'activo';
+    } catch (error: any) {
+      console.error('Error al cambiar estado del producto:', error);
+      throw new Error(error.response?.data?.error || 'Error al cambiar el estado del producto.');
+    } finally {
+      isLoading.value = false;
     }
-    return null;
   }
 
-  // Registrar traslado entre dos sedes
-  function transferStock(originBranchId: string, destBranchId: string, productId: string, quantity: number, responsible: string) {
-    const prod = products.value.find(p => p.id === productId);
-    if (!prod) return false;
+  // --- AJUSTES Y TRASLADOS ---
+  async function adjustStockMulti(
+    productId: string,
+    branchIds: string[],
+    mode: 'set' | 'add' | 'subtract',
+    amount: number
+  ): Promise<boolean> {
+    isLoading.value = true;
+    try {
+      const response = await apiClient.post('inventario/ajuste', {
+        product_id: Number(productId),
+        branch_ids: branchIds.map(id => Number(id)),
+        mode,
+        amount
+      });
 
-    const currentOrigin = prod.stockByBranch[originBranchId] || 0;
-    if (currentOrigin < quantity) return false;
+      // Actualizamos localmente con los valores confirmados por el servidor
+      const prod = products.value.find(p => p.id === String(productId));
+      if (prod && Array.isArray(response.data.stocks)) {
+        response.data.stocks.forEach((st: any) => {
+          prod.stockByBranch[String(st.branch_id)] = Number(st.stock_quantity);
+        });
+      }
+      return true;
+    } catch (error: any) {
+      console.error('Error al ajustar stock:', error);
+      throw new Error(error.response?.data?.error || 'Error al ajustar el stock.');
+    } finally {
+      isLoading.value = false;
+    }
+  }
 
-    // Descontar del origen
-    prod.stockByBranch[originBranchId] = currentOrigin - quantity;
-    // Sumar al destino
-    prod.stockByBranch[destBranchId] = (prod.stockByBranch[destBranchId] || 0) + quantity;
+  async function adjustStock(branchId: string, productId: string, newStock: number): Promise<boolean> {
+    return adjustStockMulti(productId, [branchId], 'set', newStock);
+  }
 
-    const transferCode = `TRF-2026-${String(transfers.value.length + 43).padStart(4, '0')}`;
-    transfers.value.unshift({
-      id: `trf-${Date.now()}`,
-      code: transferCode,
-      originBranchId,
-      destBranchId,
-      date: new Date().toISOString().replace('T', ' ').substring(0, 16),
-      productId: prod.id,
-      productName: prod.name,
-      quantity,
-      status: 'COMPLETADO',
-      responsible,
-      guideNumber: `T001-${String(Math.floor(Math.random() * 900000) + 100000)}`
-    });
+  async function transferStock(
+    originBranchId: string,
+    destBranchId: string,
+    productId: string,
+    quantity: number,
+    guideNumber?: string
+  ): Promise<boolean> {
+    isLoading.value = true;
+    try {
+      const response = await apiClient.post('inventario/traslado', {
+        origin_branch_id: Number(originBranchId),
+        dest_branch_id: Number(destBranchId),
+        product_id: Number(productId),
+        quantity: Number(quantity),
+        guide_number: guideNumber
+      });
 
-    return true;
+      // Actualizamos stock local y agregamos el traslado al historial
+      const prod = products.value.find(p => p.id === String(productId));
+      if (prod) {
+        const orig = String(originBranchId);
+        const dest = String(destBranchId);
+        prod.stockByBranch[orig] = Math.max(0, (prod.stockByBranch[orig] || 0) - quantity);
+        prod.stockByBranch[dest] = (prod.stockByBranch[dest] || 0) + quantity;
+      }
+
+      if (response.data.transfer) {
+        const mapped = mapBackendTransfer({
+          ...response.data.transfer,
+          product: prod ? { name: prod.name } : undefined
+        });
+        transfers.value.unshift(mapped);
+      }
+
+      return true;
+    } catch (error: any) {
+      console.error('Error en traslado de stock:', error);
+      throw new Error(error.response?.data?.details || error.response?.data?.error || 'Error al realizar el traslado.');
+    } finally {
+      isLoading.value = false;
+    }
   }
 
   return {
     products,
     transfers,
     selectedCategory,
+    isLoading,
     totalCatalogItems,
     getTotalStock,
     getStockInBranch,
     getStockStatus,
+    fetchProducts,
+    fetchTransfers,
     decrementStock,
-    adjustStock,
-    adjustStockMulti,
     addProduct,
     updateProduct,
     toggleProductStatus,
+    adjustStock,
+    adjustStockMulti,
     transferStock
   };
 });
