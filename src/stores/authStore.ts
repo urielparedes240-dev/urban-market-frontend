@@ -41,8 +41,11 @@ export const useAuthStore = defineStore('auth', () => {
         email: apiUser.email,
         role: apiUser.role,
         roleTitle: apiUser.role === 'admin' ? 'Gerencia General' : 'Cajero Operativo',
-        branchId: String(apiUser.branch_id),
-        branchName: apiUser.branch?.name || apiUser.branch_name || `Sede #${apiUser.branch_id}`,
+        branchId: apiUser.branch_id !== null && apiUser.branch_id !== undefined ? String(apiUser.branch_id) : '',
+        branchName:
+          apiUser.branch?.name ||
+          apiUser.branch_name ||
+          (apiUser.branch_id ? `Sede #${apiUser.branch_id}` : 'Corporativo'),
         dni: apiUser.dni || '',
         phone: apiUser.phone || ''
       };

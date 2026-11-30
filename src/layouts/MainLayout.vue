@@ -42,18 +42,13 @@
           <span class="font-bold text-white text-xs">{{ authStore.userBranchName }}</span>
         </div>
 
-        <!-- CONMUTADOR RÁPIDO DE ROLES (DEMO EN VIVO) -->
-        <div class="hidden md:flex items-center gap-1.5 bg-slate-800 hover:bg-slate-750 px-2.5 py-1.5 rounded-lg border border-slate-700 transition">
+        <!-- Badge de Rol Autenticado -->
+        <div class="hidden md:flex items-center gap-1.5 bg-slate-800 px-2.5 py-1.5 rounded-lg border border-slate-700">
           <ShieldCheckIcon class="w-4 h-4 text-amber-400 shrink-0" />
           <span class="text-[11px] text-slate-300 hidden sm:inline">Rol:</span>
-          <select
-            :value="authStore.currentUser?.role"
-            @change="handleRoleSwitch(($event.target as HTMLSelectElement).value as any)"
-            class="bg-transparent text-white font-bold text-xs focus:outline-none cursor-pointer pr-1"
-          >
-            <option value="trabajador" class="bg-slate-900 text-white font-semibold">Trabajador</option>
-            <option value="admin" class="bg-slate-900 text-white font-semibold">Administrador (Gerencia)</option>
-          </select>
+          <span class="text-white font-bold text-xs">
+            {{ authStore.isAdmin ? 'Administrador (Gerencia)' : 'Trabajador' }}
+          </span>
         </div>
 
         <!-- Estado de Caja en Vivo para Trabajador -->
@@ -138,20 +133,13 @@
               </p>
             </div>
 
-            <!-- Conmutador de Roles en Móvil -->
-            <div class="space-y-1">
-              <span class="text-[9px] text-slate-400 block font-bold uppercase">Cambiar Perfil:</span>
-              <div class="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-750 px-2 py-1 rounded-lg border border-slate-700 transition">
-                <ShieldCheckIcon class="w-4 h-4 text-amber-400 shrink-0" />
-                <select
-                  :value="authStore.currentUser?.role"
-                  @change="handleRoleSwitch(($event.target as HTMLSelectElement).value as any)"
-                  class="bg-transparent text-white font-bold text-xs focus:outline-none cursor-pointer pr-1 w-full"
-                >
-                  <option value="trabajador" class="bg-slate-900 text-white font-semibold">Trabajador</option>
-                  <option value="admin" class="bg-slate-900 text-white font-semibold">Administrador (Gerencia)</option>
-                </select>
-              </div>
+            <!-- Rol en Móvil -->
+            <div class="flex items-center gap-1.5 bg-slate-800 px-2.5 py-1.5 rounded-lg border border-slate-700 text-xs">
+              <ShieldCheckIcon class="w-4 h-4 text-amber-400 shrink-0" />
+              <span class="text-slate-300">Rol:</span>
+              <span class="text-white font-bold">
+                {{ authStore.isAdmin ? 'Administrador' : 'Trabajador' }}
+              </span>
             </div>
 
             <!-- Botón de Cerrar Sesión en Móvil -->
@@ -319,12 +307,11 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { useAuthStore } from '../stores/authStore';
 import { usePosStore } from '../stores/posStore';
-import { useToastStore } from '../stores/toastStore';
-import type { UserRole } from '../types';
+import { useBranchStore } from '../stores/branchStore';
 import {
   Bars3Icon,
   BuildingStorefrontIcon,
@@ -345,34 +332,26 @@ const route = useRoute();
 const router = useRouter();
 const authStore = useAuthStore();
 const posStore = usePosStore();
-const toastStore = useToastStore();
+const branchStore = useBranchStore();
 
 const isSidebarCollapsed = ref<boolean>(false);
+
+onMounted(async () => {
+  if (authStore.isAuthenticated) {
+    branchStore.fetchBranches().catch(() => {});
+    if (!authStore.isAdmin && !posStore.shiftChecked) {
+      await posStore.cargarTurnoActivo();
+    }
+  }
+});
 
 function isActive(path: string): boolean {
   return route.path.startsWith(path);
 }
 
-function handleRoleSwitch(newRole: UserRole) {
-  authStore.switchRole(newRole);
-  toastStore.info(
-    'Cambio de Perfil',
-    `Ahora operando como ${authStore.currentUser?.name} (${authStore.currentUser?.roleTitle})`
-  );
-
-  if (newRole === 'admin') {
-    router.push('/dashboard');
-  } else {
-    // Si la caja está abierta va a POS, sino a Apertura
-    if (posStore.isShiftOpen) {
-      router.push('/pos');
-    } else {
-      router.push('/caja/apertura');
-    }
-  }
-}
-
 function handleLogout() {
+  posStore.resetState();
+  branchStore.reset();
   authStore.logout();
   router.push('/login');
 }

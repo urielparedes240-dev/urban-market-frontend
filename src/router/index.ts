@@ -93,8 +93,8 @@ const router = createRouter({
   }
 });
 
-// ROUTE GUARDS: Protección estricta de Roles y Estado de Caja (Corregido)
-router.beforeEach((to, _from) => {
+// ROUTE GUARDS: Protección estricta de Roles y Estado de Caja (con recuperación tras F5)
+router.beforeEach(async (to, _from) => {
   const authStore = useAuthStore();
   const posStore = usePosStore();
   const toastStore = useToastStore();
@@ -102,6 +102,11 @@ router.beforeEach((to, _from) => {
   // 1. Verificar si requiere autenticación
   if (!to.meta.public && !authStore.isAuthenticated) {
     return '/login';
+  }
+
+  // 1B. Recuperar turno activo desde el backend tras F5 antes de evaluar guardas de caja
+  if (authStore.isAuthenticated && !authStore.isAdmin && !posStore.shiftChecked) {
+    await posStore.cargarTurnoActivo();
   }
 
   // 2. Si ya está autenticado e intenta ir a /login

@@ -1,66 +1,29 @@
 import { defineStore } from 'pinia';
 import { ref, computed } from 'vue';
+import apiClient from '../services/api';
 import type { Branch } from '../types';
 
-export const INITIAL_BRANCHES: Branch[] = [
-  {
-    id: 'sede-miraflores',
-    name: 'Sede Miraflores (Principal)',
-    code: 'SM-01',
-    address: 'Av. Larco 450, Miraflores',
-    district: 'Miraflores',
-    city: 'Lima',
-    phone: '(01) 445-8920',
-    posTerminals: 3,
-    activeCashiersCount: 2,
-    managerName: 'Ing. Carlos Mendoza',
-    status: 'operativa'
-  },
-  {
-    id: 'sede-san-isidro',
-    name: 'Sede San Isidro',
-    code: 'SM-02',
-    address: 'Av. Conquistadores 890, San Isidro',
-    district: 'San Isidro',
-    city: 'Lima',
-    phone: '(01) 422-3150',
-    posTerminals: 2,
-    activeCashiersCount: 1,
-    managerName: 'Lic. Mariana Vega',
-    status: 'operativa'
-  },
-  {
-    id: 'sede-surco',
-    name: 'Sede Surco',
-    code: 'SM-03',
-    address: 'Av. Caminos del Inca 1220, Chacarilla',
-    district: 'Santiago de Surco',
-    city: 'Lima',
-    phone: '(01) 275-6010',
-    posTerminals: 2,
-    activeCashiersCount: 1,
-    managerName: 'Renzo Palacios',
-    status: 'operativa'
-  },
-  {
-    id: 'sede-los-olivos',
-    name: 'Sede Los Olivos',
-    code: 'SM-04',
-    address: 'Av. Antúnez de Mayolo 1045',
-    district: 'Los Olivos',
-    city: 'Lima',
-    phone: '(01) 521-7788',
-    posTerminals: 2,
-    activeCashiersCount: 1,
-    managerName: 'Katia Benavides',
-    status: 'operativa'
-  }
-];
+function mapBackendBranch(dbBranch: any): Branch {
+  return {
+    id: String(dbBranch.id),
+    name: dbBranch.name,
+    code: dbBranch.code || `SED-${dbBranch.id}`,
+    address: dbBranch.address || '',
+    district: dbBranch.district || dbBranch.name || '',
+    city: dbBranch.city || 'Lima',
+    phone: dbBranch.phone || '',
+    posTerminals: Number(dbBranch.pos_terminals ?? 1),
+    activeCashiersCount: Number(dbBranch.active_cashiers_count ?? 0),
+    managerName: dbBranch.manager_name || 'Sin asignar',
+    status: dbBranch.status === false ? 'cerrada' : 'operativa'
+  };
+}
 
 export const useBranchStore = defineStore('branch', () => {
-  const branches = ref<Branch[]>([...INITIAL_BRANCHES]);
-  // Filtro de sede seleccionado en vistas administrativas (vacío o 'all' significa todas)
+  const branches = ref<Branch[]>([]);
   const selectedBranchFilter = ref<string>('all');
+  const isLoading = ref<boolean>(false);
+  const hasLoaded = ref<boolean>(false);
 
   const activeBranches = computed(() => {
     return branches.value.filter(b => b.status === 'operativa');
@@ -68,29 +31,61 @@ export const useBranchStore = defineStore('branch', () => {
 
   const currentFilteredBranch = computed(() => {
     if (selectedBranchFilter.value === 'all') return null;
-    return branches.value.find(b => b.id === selectedBranchFilter.value) || null;
+    return branches.value.find(b => String(b.id) === String(selectedBranchFilter.value)) || null;
   });
 
-  function getBranchById(id: string): Branch | undefined {
-    return branches.value.find(b => b.id === id);
+  async function fetchBranches(force = false): Promise<Branch[]> {
+    if (!force && hasLoaded.value && branches.value.length > 0) {
+      return branches.value;
+    }
+
+    isLoading.value = true;
+    try {
+      const response = await apiClient.get('sedes');
+      const list = Array.isArray(response.data)
+        ? response.data
+        : response.data.branches || [];
+      branches.value = list.map(mapBackendBranch);
+      hasLoaded.value = true;
+      return branches.value;
+    } catch (error: any) {
+      console.error('Error al cargar sedes:', error);
+      throw new Error(error.response?.data?.error || 'No se pudieron cargar las sedes desde el servidor.');
+    } finally {
+      isLoading.value = false;
+    }
   }
 
-  function getBranchName(id: string): string {
+  function getBranchById(id: string | number): Branch | undefined {
+    return branches.value.find(b => String(b.id) === String(id));
+  }
+
+  function getBranchName(id: string | number): string {
     const b = getBranchById(id);
-    return b ? b.name : 'Sede Desconocida';
+    return b ? b.name : `Sede #${id}`;
   }
 
   function setBranchFilter(branchId: string) {
-    selectedBranchFilter.value = branchId;
+    selectedBranchFilter.value = String(branchId);
+  }
+
+  function reset() {
+    branches.value = [];
+    selectedBranchFilter.value = 'all';
+    hasLoaded.value = false;
   }
 
   return {
     branches,
     selectedBranchFilter,
+    isLoading,
+    hasLoaded,
     activeBranches,
     currentFilteredBranch,
+    fetchBranches,
     getBranchById,
     getBranchName,
-    setBranchFilter
+    setBranchFilter,
+    reset
   };
 });

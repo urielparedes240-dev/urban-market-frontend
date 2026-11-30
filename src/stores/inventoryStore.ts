@@ -3,7 +3,7 @@ import { ref, computed } from 'vue';
 import type { RetailProduct, StockTransfer } from '../types';
 import apiClient from '../services/api';
 
-// Convierte el formato de Prisma (inventory[]) al formato de tu frontend (stockByBranch)
+// Convierte el formato de Prisma (inventory[]) al formato del frontend (stockByBranch)
 function mapBackendProduct(dbProd: any): RetailProduct {
   const stockByBranch: Record<string, number> = {};
 
@@ -19,11 +19,11 @@ function mapBackendProduct(dbProd: any): RetailProduct {
     barcode: dbProd.barcode || '',
     name: dbProd.name,
     brand: dbProd.brand || '',
-    category: dbProd.category,
-    unit: dbProd.unit || 'Unidad',
+    category: dbProd.category || 'Abarrotes',
+    unit: dbProd.unit || 'Und',
     price: Number(dbProd.price),
     cost: Number(dbProd.cost),
-    image: dbProd.image || '',
+    image: dbProd.image_url || dbProd.image || '',
     minStock: Number(dbProd.min_stock ?? 10),
     stockByBranch,
     isFastSale: Boolean(dbProd.is_fast_sale ?? false),
@@ -34,12 +34,23 @@ function mapBackendProduct(dbProd: any): RetailProduct {
 }
 
 function mapBackendTransfer(dbTrf: any): StockTransfer {
+  const rawDate = dbTrf.date || dbTrf.created_at;
+  const formattedDate = rawDate
+    ? new Date(rawDate).toLocaleString('es-PE', {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit'
+      })
+    : '';
+
   return {
     id: String(dbTrf.id),
     code: dbTrf.code,
     originBranchId: String(dbTrf.origin_branch_id),
     destBranchId: String(dbTrf.dest_branch_id),
-    date: dbTrf.created_at ? String(dbTrf.created_at).replace('T', ' ').substring(0, 16) : '',
+    date: formattedDate,
     productId: String(dbTrf.product_id),
     productName: dbTrf.product?.name || `Producto #${dbTrf.product_id}`,
     quantity: Number(dbTrf.quantity),
@@ -59,7 +70,7 @@ export const useInventoryStore = defineStore('inventory', () => {
 
   // --- GETTERS / HELPERS ---
   function getTotalStock(product: RetailProduct): number {
-    return Object.values(product.stockByBranch).reduce((acc, val) => acc + val, 0);
+    return Object.values(product.stockByBranch).reduce((acc, val) => acc + Number(val || 0), 0);
   }
 
   function getStockInBranch(product: RetailProduct, branchId: string): number {
@@ -123,14 +134,22 @@ export const useInventoryStore = defineStore('inventory', () => {
   ): Promise<RetailProduct> {
     isLoading.value = true;
     try {
+      const stockMap = payload.stockByBranch && Object.keys(payload.stockByBranch).length > 0
+        ? payload.stockByBranch
+        : undefined;
+
       const response = await apiClient.post('productos', {
         sku: payload.sku,
-        barcode: payload.barcode,
+        barcode: payload.barcode || undefined,
         name: payload.name,
-        brand: payload.brand,
+        brand: payload.brand || undefined,
         category: payload.category,
-        price: payload.price,
-        cost: payload.cost,
+        unit: payload.unit || 'Und',
+        price: Number(payload.price),
+        cost: Number(payload.cost),
+        min_stock: Number(payload.minStock ?? 0),
+        image_url: payload.image || undefined,
+        stock_by_branch: stockMap,
         initial_stock: initialStock,
         branch_id: branchId ? Number(branchId) : undefined
       });
@@ -155,8 +174,11 @@ export const useInventoryStore = defineStore('inventory', () => {
         name: updates.name,
         brand: updates.brand,
         category: updates.category,
+        unit: updates.unit,
         price: updates.price,
-        cost: updates.cost
+        cost: updates.cost,
+        min_stock: updates.minStock,
+        image_url: updates.image
       });
 
       const updated = mapBackendProduct(response.data.product);
@@ -213,7 +235,7 @@ export const useInventoryStore = defineStore('inventory', () => {
         product_id: Number(productId),
         branch_ids: branchIds.map(id => Number(id)),
         mode,
-        amount
+        amount: Number(amount)
       });
 
       // Actualizamos localmente con los valores confirmados por el servidor
@@ -258,14 +280,14 @@ export const useInventoryStore = defineStore('inventory', () => {
       if (prod) {
         const orig = String(originBranchId);
         const dest = String(destBranchId);
-        prod.stockByBranch[orig] = Math.max(0, (prod.stockByBranch[orig] || 0) - quantity);
-        prod.stockByBranch[dest] = (prod.stockByBranch[dest] || 0) + quantity;
+        prod.stockByBranch[orig] = Math.max(0, (prod.stockByBranch[orig] || 0) - Number(quantity));
+        prod.stockByBranch[dest] = (prod.stockByBranch[dest] || 0) + Number(quantity);
       }
 
       if (response.data.transfer) {
         const mapped = mapBackendTransfer({
           ...response.data.transfer,
-          product: prod ? { name: prod.name } : undefined
+          product: response.data.transfer.product || (prod ? { name: prod.name } : undefined)
         });
         transfers.value.unshift(mapped);
       }
@@ -273,7 +295,7 @@ export const useInventoryStore = defineStore('inventory', () => {
       return true;
     } catch (error: any) {
       console.error('Error en traslado de stock:', error);
-      throw new Error(error.response?.data?.details || error.response?.data?.error || 'Error al realizar el traslado.');
+      throw new Error(error.response?.data?.error || error.response?.data?.details || 'Error al realizar el traslado.');
     } finally {
       isLoading.value = false;
     }

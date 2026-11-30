@@ -7,24 +7,92 @@ import type {
   RetailProduct,
   ShiftTurn,
   PaymentMethod,
-  InvoiceType
+  InvoiceType,
+  CashMovement
 } from '../types';
 import { useInventoryStore } from './inventoryStore';
 import { useAuthStore } from './authStore';
 import apiClient from '../services/api';
+
+function formatShiftTurnForDisplay(turn: unknown): ShiftTurn {
+  if (turn === 'manana' || turn === 'mañana') return 'mañana';
+  if (turn === 'tarde') return 'tarde';
+  if (turn === 'noche') return 'noche';
+  return 'mañana';
+}
+
+function normalizeShiftTurnForApi(turn: ShiftTurn): 'manana' | 'tarde' | 'noche' {
+  if (turn === 'mañana') return 'manana';
+  return turn;
+}
+
+function formatDateTime(value?: string | Date | null): string {
+  if (!value) return '';
+  const dt = new Date(value);
+  if (Number.isNaN(dt.getTime())) return String(value);
+  return dt.toLocaleString('es-PE', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit'
+  });
+}
+
+function mapBackendMovement(mov: any): CashMovement {
+  return {
+    id: String(mov.id),
+    time: formatDateTime(mov.time),
+    type: mov.type,
+    amount: Number(mov.amount || 0),
+    method: mov.method || 'efectivo',
+    description: mov.description || ''
+  };
+}
 
 export const usePosStore = defineStore('pos', () => {
   const inventoryStore = useInventoryStore();
   const authStore = useAuthStore();
 
   const activeShift = ref<ShiftTurnReport | null>(null);
+  const openShifts = ref<ShiftTurnReport[]>([]);
   const shiftHistory = ref<ShiftTurnReport[]>([]);
+  const shiftChecked = ref<boolean>(false);
 
   const cart = ref<CartItem[]>([]);
   const fastDiscountPercent = ref<number>(0);
   const salesHistory = ref<POSSaleRecord[]>([]);
   const lastSale = ref<POSSaleRecord | null>(null);
   const isLoading = ref<boolean>(false);
+
+  function mapBackendShift(dbShift: any): ShiftTurnReport {
+    return {
+      id: String(dbShift.id),
+      cashierId: String(dbShift.cashier_id || authStore.currentUser?.id || ''),
+      cashierName: dbShift.cashier_name || dbShift.cashier?.name || authStore.currentUser?.name || 'Cajero',
+      branchId: String(dbShift.branch_id || authStore.userBranchId || ''),
+      branchName: dbShift.branch_name || dbShift.branch?.name || authStore.userBranchName || 'Sede',
+      turn: formatShiftTurnForDisplay(dbShift.turn),
+      openingTime: formatDateTime(dbShift.opening_time),
+      closingTime: dbShift.closing_time ? formatDateTime(dbShift.closing_time) : undefined,
+      initialCash: Number(dbShift.initial_cash || 0),
+      cashSales: Number(dbShift.cash_sales || 0),
+      cardSales: Number(dbShift.card_sales || 0),
+      yapePlinSales: Number(dbShift.yape_plin_sales || 0),
+      totalSales: Number(dbShift.total_sales || 0),
+      transactionsCount: Number(dbShift.transactions_count ?? dbShift._count?.sales ?? 0),
+      expectedCash: Number(dbShift.expected_cash ?? dbShift.initial_cash ?? 0),
+      actualCashCount: dbShift.actual_cash_count !== null && dbShift.actual_cash_count !== undefined
+        ? Number(dbShift.actual_cash_count)
+        : undefined,
+      difference: dbShift.difference !== null && dbShift.difference !== undefined
+        ? Number(dbShift.difference)
+        : undefined,
+      status: dbShift.status === 'closed' ? 'closed' : 'open',
+      notes: dbShift.notes || '',
+      movements: Array.isArray(dbShift.movements) ? dbShift.movements.map(mapBackendMovement) : []
+    };
+  }
 
   const isShiftOpen = computed(() => {
     return activeShift.value !== null && activeShift.value.status === 'open';
@@ -58,7 +126,6 @@ export const usePosStore = defineStore('pos', () => {
   async function cargarTurnoActivo() {
     isLoading.value = true;
     try {
-      // Ajusta la ruta si tu backend usa otro nombre (ej. 'caja/estado' o 'caja/activa')
       const response = await apiClient.get('caja/actual');
       const dbShift = response.data.shift;
 
@@ -67,26 +134,7 @@ export const usePosStore = defineStore('pos', () => {
         return null;
       }
 
-      activeShift.value = {
-        id: String(dbShift.id),
-        cashierId: String(dbShift.cashier_id || authStore.currentUser?.id || ''),
-        cashierName: dbShift.cashier_name || authStore.currentUser?.name || 'Cajero',
-        branchId: String(dbShift.branch_id || authStore.userBranchId || ''),
-        branchName: dbShift.branch_name || authStore.userBranchName || 'Sede',
-        turn: dbShift.turn,
-        openingTime: dbShift.opening_time,
-        initialCash: Number(dbShift.initial_cash),
-        cashSales: Number(dbShift.cash_sales || 0),
-        cardSales: Number(dbShift.card_sales || 0),
-        yapePlinSales: Number(dbShift.yape_plin_sales || 0),
-        totalSales: Number(dbShift.total_sales || 0),
-        transactionsCount: Number(dbShift.transactions_count || 0),
-        expectedCash: Number(dbShift.expected_cash),
-        status: 'open',
-        notes: dbShift.notes || '',
-        movements: dbShift.movements || []
-      };
-
+      activeShift.value = mapBackendShift(dbShift);
       return activeShift.value;
     } catch (error: any) {
       if (error.response?.status === 404) {
@@ -95,6 +143,32 @@ export const usePosStore = defineStore('pos', () => {
       }
       console.error('Error al verificar turno activo:', error);
       return null;
+    } finally {
+      shiftChecked.value = true;
+      isLoading.value = false;
+    }
+  }
+
+  // 0B. CARGAR HISTORIAL DE TURNOS Y CAJAS ACTIVAS (Reportes Z + Auditoría Admin)
+  async function cargarTurnos(branchId?: string) {
+    isLoading.value = true;
+    try {
+      const params: Record<string, string> = {};
+      if (branchId && branchId !== 'all') {
+        params.branch_id = String(branchId);
+      }
+
+      const response = await apiClient.get('caja/turnos', { params });
+      const list = Array.isArray(response.data.shifts)
+        ? response.data.shifts.map(mapBackendShift)
+        : [];
+
+      openShifts.value = list.filter((s: ShiftTurnReport) => s.status === 'open');
+      shiftHistory.value = list.filter((s: ShiftTurnReport) => s.status === 'closed');
+      return list;
+    } catch (error: any) {
+      console.error('Error al cargar historial de turnos:', error);
+      throw new Error(error.response?.data?.error || 'No se pudo cargar el historial de turnos.');
     } finally {
       isLoading.value = false;
     }
@@ -110,33 +184,13 @@ export const usePosStore = defineStore('pos', () => {
     try {
       const response = await apiClient.post('caja/apertura', {
         initial_amount: payload.initialCash,
-        turn: payload.turn,
+        turn: normalizeShiftTurnForApi(payload.turn),
         notes: payload.notes || ''
       });
 
-      const dbShift = response.data.shift;
-
-      const newShift: ShiftTurnReport = {
-        id: String(dbShift.id),
-        cashierId: String(authStore.currentUser?.id || ''),
-        cashierName: authStore.currentUser?.name || 'Cajero',
-        branchId: String(authStore.userBranchId || ''),
-        branchName: authStore.userBranchName || 'Sede',
-        turn: dbShift.turn,
-        openingTime: dbShift.opening_time || new Date().toISOString(),
-        initialCash: Number(dbShift.initial_cash),
-        cashSales: Number(dbShift.cash_sales || 0),
-        cardSales: Number(dbShift.card_sales || 0),
-        yapePlinSales: Number(dbShift.yape_plin_sales || 0),
-        totalSales: Number(dbShift.total_sales || 0),
-        transactionsCount: 0,
-        expectedCash: Number(dbShift.expected_cash),
-        status: 'open',
-        notes: payload.notes || '',
-        movements: []
-      };
-
+      const newShift = mapBackendShift(response.data.shift);
       activeShift.value = newShift;
+      shiftChecked.value = true;
       return newShift;
     } catch (error: any) {
       console.error('Error al abrir caja:', error);
@@ -160,19 +214,25 @@ export const usePosStore = defineStore('pos', () => {
         notes: payload.notes
       });
 
-      const { resumen } = response.data;
-      const now = new Date();
-      const formattedDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      let closedReport: ShiftTurnReport;
 
-      activeShift.value.closingTime = formattedDate;
-      activeShift.value.actualCashCount = Number(resumen.efectivo_declarado);
-      activeShift.value.expectedCash = Number(resumen.efectivo_esperado);
-      activeShift.value.difference = Number(resumen.diferencia);
-      activeShift.value.status = 'closed';
-      activeShift.value.notes = payload.notes || activeShift.value.notes;
+      if (response.data.shift) {
+        closedReport = mapBackendShift(response.data.shift);
+      } else {
+        const { resumen } = response.data;
+        closedReport = {
+          ...activeShift.value,
+          closingTime: formatDateTime(new Date()),
+          actualCashCount: Number(resumen.efectivo_declarado),
+          expectedCash: Number(resumen.efectivo_esperado),
+          difference: Number(resumen.diferencia),
+          status: 'closed',
+          notes: payload.notes || activeShift.value.notes
+        };
+      }
 
-      const closedReport = { ...activeShift.value };
       shiftHistory.value.unshift(closedReport);
+      openShifts.value = openShifts.value.filter(s => s.id !== closedReport.id);
 
       clearCart();
       activeShift.value = null;
@@ -241,6 +301,16 @@ export const usePosStore = defineStore('pos', () => {
     fastDiscountPercent.value = 0;
   }
 
+  function resetState() {
+    activeShift.value = null;
+    openShifts.value = [];
+    shiftHistory.value = [];
+    shiftChecked.value = false;
+    salesHistory.value = [];
+    lastSale.value = null;
+    clearCart();
+  }
+
   // 4. COBRO Y EMISIÓN DE COMPROBANTE
   async function procesarVenta(params: {
     paymentMethod: PaymentMethod;
@@ -276,6 +346,7 @@ export const usePosStore = defineStore('pos', () => {
 
       const response = await apiClient.post('ventas', payload);
       const dbSale = response.data.sale;
+      const saleTimestamp = dbSale.date_time || dbSale.created_at || Date.now();
 
       const newSale: POSSaleRecord = {
         id: String(dbSale.id),
@@ -285,8 +356,8 @@ export const usePosStore = defineStore('pos', () => {
         branchName: activeShift.value.branchName,
         cashierId: activeShift.value.cashierId,
         cashierName: activeShift.value.cashierName,
-        date: new Date(dbSale.created_at || Date.now()).toLocaleDateString('es-PE'),
-        time: new Date(dbSale.created_at || Date.now()).toLocaleTimeString('es-PE'),
+        date: new Date(saleTimestamp).toLocaleDateString('es-PE'),
+        time: new Date(saleTimestamp).toLocaleTimeString('es-PE'),
         items: cart.value.map(i => ({
           productId: i.product.id,
           productName: i.product.name,
@@ -314,15 +385,15 @@ export const usePosStore = defineStore('pos', () => {
       lastSale.value = newSale;
 
       if (params.paymentMethod === 'efectivo') {
-        activeShift.value.cashSales += newSale.total;
+        activeShift.value.cashSales = Number((activeShift.value.cashSales + newSale.total).toFixed(2));
+        activeShift.value.expectedCash = Number((activeShift.value.expectedCash + newSale.total).toFixed(2));
       } else if (params.paymentMethod === 'tarjeta') {
-        activeShift.value.cardSales += newSale.total;
+        activeShift.value.cardSales = Number((activeShift.value.cardSales + newSale.total).toFixed(2));
       } else {
-        activeShift.value.yapePlinSales += newSale.total;
+        activeShift.value.yapePlinSales = Number((activeShift.value.yapePlinSales + newSale.total).toFixed(2));
       }
-      activeShift.value.totalSales += newSale.total;
+      activeShift.value.totalSales = Number((activeShift.value.totalSales + newSale.total).toFixed(2));
       activeShift.value.transactionsCount += 1;
-      activeShift.value.expectedCash = activeShift.value.initialCash + activeShift.value.cashSales;
 
       cart.value.forEach(cartItem => {
         inventoryStore.decrementStock(activeShift.value!.branchId, cartItem.product.id, cartItem.quantity);
@@ -340,7 +411,9 @@ export const usePosStore = defineStore('pos', () => {
 
   return {
     activeShift,
+    openShifts,
     shiftHistory,
+    shiftChecked,
     cart,
     fastDiscountPercent,
     salesHistory,
@@ -353,12 +426,14 @@ export const usePosStore = defineStore('pos', () => {
     cartSubtotal,
     cartIgv,
     cargarTurnoActivo,
+    cargarTurnos,
     abrirCaja,
     cerrarCaja,
     addToCart,
     updateQuantity,
     removeFromCart,
     clearCart,
+    resetState,
     procesarVenta
   };
 });

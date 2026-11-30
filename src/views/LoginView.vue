@@ -93,11 +93,13 @@ import { ref } from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '../stores/authStore';
 import { usePosStore } from '../stores/posStore';
+import { useBranchStore } from '../stores/branchStore';
 import { useToastStore } from '../stores/toastStore';
 
 const router = useRouter();
 const authStore = useAuthStore();
 const posStore = usePosStore();
+const branchStore = useBranchStore();
 const toastStore = useToastStore();
 
 const email = ref<string>('jorge.quispe@urbamarket.pe');
@@ -113,8 +115,18 @@ async function handleLogin() {
   try {
     isLoading.value = true;
     
+    // Limpiar estado previo antes de iniciar nueva sesión
+    posStore.resetState();
+    branchStore.reset();
+
     // Llamada real al backend en Node
     await authStore.login(email.value, password.value);
+
+    // Sincronizar sedes y turno activo (si es cajero) antes de redirigir
+    await Promise.all([
+      branchStore.fetchBranches(true).catch(() => []),
+      !authStore.isAdmin ? posStore.cargarTurnoActivo() : Promise.resolve(null)
+    ]);
     
     // Si la promesa se resuelve correctamente, mostramos el toast
     toastStore.success('Sesión Iniciada', `Bienvenido(a) ${authStore.currentUser?.name}`);
