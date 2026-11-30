@@ -7,8 +7,8 @@
           <UserGroupIcon class="w-6 h-6 text-retail-400" />
         </div>
         <div>
-          <div class="flex items-center gap-2">
-            <h1 class="text-xl font-bold text-slate-900 tracking-tight">Recursos Humanos, Planillas & Boletas</h1>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">Recursos Humanos, Planillas & Boletas</h1>
             <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-purple-50 text-purple-700 border border-purple-200">
               Gestión Laboral & AFP/EsSalud
             </span>
@@ -31,10 +31,10 @@
     </div>
 
     <!-- Pestañas Principales: Padrón vs Boletas y Planilla -->
-    <div class="flex border-b border-slate-200 gap-2">
+    <div class="flex border-b border-slate-200 gap-2 overflow-x-auto">
       <button
         @click="activeTab = 'workers'"
-        class="pb-3 px-4 text-xs font-bold transition-all duration-200 border-b-2 flex items-center gap-2 cursor-pointer focus:outline-none focus:ring-2 focus:ring-slate-400"
+        class="pb-3 px-4 text-xs font-bold transition-all duration-200 border-b-2 flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 focus:outline-none focus:ring-2 focus:ring-slate-400"
         :class="activeTab === 'workers' ? 'border-slate-900 text-slate-900' : 'border-transparent text-slate-500 hover:text-slate-800'"
       >
         <UserGroupIcon class="w-4 h-4" />
@@ -43,7 +43,7 @@
 
       <button
         @click="activeTab = 'payslips'"
-        class="pb-3 px-4 text-xs font-bold transition-all duration-200 border-b-2 flex items-center gap-2 cursor-pointer focus:outline-none focus:ring-2 focus:ring-slate-400"
+        class="pb-3 px-4 text-xs font-bold transition-all duration-200 border-b-2 flex items-center gap-2 cursor-pointer whitespace-nowrap shrink-0 focus:outline-none focus:ring-2 focus:ring-slate-400"
         :class="activeTab === 'payslips' ? 'border-slate-900 text-slate-900' : 'border-transparent text-slate-500 hover:text-slate-800'"
       >
         <DocumentCheckIcon class="w-4 h-4" />
@@ -83,8 +83,8 @@
       <!-- Tabla de Trabajadores -->
       <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-100 pb-3">
-          <div class="flex items-center gap-3">
-            <div class="relative min-w-[240px]">
+          <div class="flex flex-wrap items-center gap-3 flex-1">
+            <div class="relative w-full sm:w-auto sm:min-w-[240px]">
               <input
                 v-model="workerSearchQuery"
                 type="text"

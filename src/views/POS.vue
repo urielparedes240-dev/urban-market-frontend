@@ -1,39 +1,50 @@
 <template>
-  <div class="h-[calc(100vh-4.25rem)] flex flex-col -m-6 bg-slate-100 overflow-hidden select-none">
+  <div class="min-h-[calc(100vh-3.5rem)] lg:h-[calc(100vh-3.5rem)] flex flex-col -m-3 sm:-m-5 lg:-m-6 bg-slate-100 lg:overflow-hidden select-none">
     <!-- BARRA SUPERIOR POS RÁPIDA -->
-    <header class="bg-slate-900 text-white px-4 py-2.5 flex items-center justify-between border-b border-slate-800 shrink-0">
-      <div class="flex items-center gap-3">
-        <div class="w-8 h-8 rounded-lg bg-retail-600 flex items-center justify-center font-black text-white text-base shadow-sm">
+    <header class="bg-slate-900 text-white px-3 sm:px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5 border-b border-slate-800 shrink-0">
+      <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-retail-600 flex items-center justify-center font-black text-white text-sm sm:text-base shadow-sm shrink-0">
           POS
         </div>
-        <div>
-          <div class="flex items-center gap-2">
-            <span class="font-bold text-sm text-white tracking-wide">Terminal Punto de Venta #01</span>
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+            <span class="font-bold text-xs sm:text-sm text-white tracking-wide truncate">Terminal POS #01</span>
             <span 
               v-if="posStore.isShiftOpen" 
-              class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1"
+              class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1 whitespace-nowrap"
             >
               <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
-              TURNO ACTIVO ({{ posStore.activeShift?.turn.toUpperCase() }})
+              TURNO {{ posStore.activeShift?.turn.toUpperCase() }}
             </span>
             <span 
               v-else 
-              class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30 flex items-center gap-1"
+              class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/30 flex items-center gap-1 whitespace-nowrap"
             >
               <span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span>
               CAJA BLOQUEADA
             </span>
           </div>
-          <div class="text-[11px] text-slate-400 flex items-center gap-2">
-            <span>{{ authStore.userBranchName }}</span>
-            <span>•</span>
-            <span class="text-slate-300">Cajero: {{ authStore.currentUser?.name }}</span>
+          <div class="text-[11px] text-slate-400 flex items-center gap-1.5 truncate">
+            <span class="truncate">{{ authStore.userBranchName }}</span>
+            <span class="hidden sm:inline">•</span>
+            <span class="text-slate-300 hidden sm:inline truncate">Cajero: {{ authStore.currentUser?.name }}</span>
           </div>
         </div>
       </div>
 
+      <!-- Acciones de control -->
+      <div class="flex items-center gap-2 order-2 lg:order-3">
+        <router-link
+          to="/caja/apertura"
+          class="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 active:bg-slate-600 text-slate-100 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-700 hover:border-slate-500 transition whitespace-nowrap"
+        >
+          <LockClosedIcon class="w-3.5 h-3.5 text-amber-400" />
+          <span>Arqueo / Cierre</span>
+        </router-link>
+      </div>
+
       <!-- Buscador por código de barras / Escáner -->
-      <div class="flex-1 max-w-md mx-4">
+      <div class="w-full lg:flex-1 lg:max-w-md lg:mx-4 order-3 lg:order-2">
         <div class="relative">
           <input
             ref="barcodeInput"
@@ -48,22 +59,11 @@
           <button 
             v-if="searchQuery" 
             @click="searchQuery = ''" 
-            class="absolute right-2.5 top-2.5 text-slate-400 hover:text-white"
+            class="absolute right-2.5 top-2 text-slate-400 hover:text-white p-0.5 rounded transition"
           >
             <XMarkIcon class="w-4 h-4" />
           </button>
         </div>
-      </div>
-
-      <!-- Acciones de control -->
-      <div class="flex items-center gap-2">
-        <router-link
-          to="/caja/apertura"
-          class="flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 px-3 py-1.5 rounded-lg text-xs font-semibold border border-slate-700 transition"
-        >
-          <LockClosedIcon class="w-3.5 h-3.5 text-amber-400" />
-          <span>Arqueo / Cierre</span>
-        </router-link>
       </div>
     </header>
 
@@ -91,9 +91,33 @@
     </div>
 
     <!-- CUERPO PRINCIPAL DEL POS -->
-    <div v-else class="flex-1 flex overflow-hidden">
+    <div v-else class="flex-1 flex flex-col lg:flex-row lg:overflow-hidden">
+      <!-- CONMUTADOR MÓVIL/TABLET CATÁLOGO vs TICKET -->
+      <div class="lg:hidden grid grid-cols-2 bg-white border-b border-slate-200 p-2 gap-2 shrink-0 sticky top-14 z-10 shadow-xs">
+        <button
+          type="button"
+          @click="mobileTab = 'catalog'"
+          class="py-2 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5"
+          :class="mobileTab === 'catalog' ? 'bg-retail-600 text-white shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'"
+        >
+          <span>Catálogo ({{ filteredProducts.length }})</span>
+        </button>
+        <button
+          type="button"
+          @click="mobileTab = 'cart'"
+          class="py-2 px-3 rounded-lg text-xs font-bold transition flex items-center justify-center gap-1.5"
+          :class="mobileTab === 'cart' ? 'bg-slate-900 text-white shadow-sm' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'"
+        >
+          <ShoppingCartIcon class="w-4 h-4" />
+          <span>Ticket ({{ posStore.cartItemsCount }}) • S/ {{ posStore.cartTotal.toFixed(2) }}</span>
+        </button>
+      </div>
+
       <!-- PANEL IZQUIERDO -->
-      <div class="flex-1 flex flex-col overflow-hidden bg-slate-50 border-r border-slate-200">
+      <div
+        class="flex-1 flex-col lg:overflow-hidden bg-slate-50 lg:border-r border-slate-200"
+        :class="mobileTab === 'catalog' ? 'flex' : 'hidden lg:flex'"
+      >
         <div class="bg-white border-b border-slate-200 px-4 py-2 flex items-center gap-2 overflow-x-auto shrink-0 shadow-xs">
           <button
             @click="selectedCategory = 'all'"
@@ -181,7 +205,10 @@
       </div>
 
       <!-- PANEL DERECHO: CARRITO -->
-      <div class="w-80 sm:w-96 lg:w-[420px] bg-white flex flex-col justify-between border-l border-slate-200 shadow-lg shrink-0">
+      <div
+        class="w-full lg:w-[400px] xl:w-[420px] bg-white flex-col justify-between lg:border-l border-slate-200 shadow-lg shrink-0"
+        :class="mobileTab === 'cart' ? 'flex flex-1' : 'hidden lg:flex'"
+      >
         <div class="p-3 bg-slate-900 text-white flex items-center justify-between shrink-0">
           <div class="flex items-center gap-2">
             <ShoppingCartIcon class="w-5 h-5 text-retail-400" />
@@ -205,22 +232,22 @@
             <button
               type="button"
               @click="invoiceType = 'boleta'"
-              class="py-1.5 px-3 rounded-lg font-bold transition flex items-center justify-center gap-1.5"
-              :class="invoiceType === 'boleta' ? 'bg-retail-600 text-white shadow-xs' : 'bg-white text-slate-700 border border-slate-300'"
+              class="py-1.5 px-3 rounded-lg font-bold transition flex items-center justify-center gap-1.5 cursor-pointer"
+              :class="invoiceType === 'boleta' ? 'bg-retail-600 hover:bg-retail-700 text-white shadow-xs' : 'bg-white hover:bg-slate-200 text-slate-700 border border-slate-300'"
             >
               <span>Boleta B001</span>
             </button>
             <button
               type="button"
               @click="invoiceType = 'factura'"
-              class="py-1.5 px-3 rounded-lg font-bold transition flex items-center justify-center gap-1.5"
-              :class="invoiceType === 'factura' ? 'bg-retail-600 text-white shadow-xs' : 'bg-white text-slate-700 border border-slate-300'"
+              class="py-1.5 px-3 rounded-lg font-bold transition flex items-center justify-center gap-1.5 cursor-pointer"
+              :class="invoiceType === 'factura' ? 'bg-retail-600 hover:bg-retail-700 text-white shadow-xs' : 'bg-white hover:bg-slate-200 text-slate-700 border border-slate-300'"
             >
               <span>Factura F001</span>
             </button>
           </div>
 
-          <div class="flex gap-2 text-xs">
+          <div class="flex flex-col sm:flex-row gap-2 text-xs">
             <input
               v-if="invoiceType === 'boleta'"
               v-model="clientDocNumber"
@@ -584,6 +611,7 @@ const toastStore = useToastStore();
 const barcodeInput = ref<HTMLInputElement | null>(null);
 const searchQuery = ref<string>('');
 const selectedCategory = ref<string>('all');
+const mobileTab = ref<'catalog' | 'cart'>('catalog');
 const isProcessing = ref<boolean>(false);
 
 const invoiceType = ref<InvoiceType>('boleta');

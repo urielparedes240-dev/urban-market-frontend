@@ -1,10 +1,30 @@
 @import "tailwindcss";
 
+@theme {
+  /* Paleta Corporativa Urba Market (Retail Emerald) */
+  --color-retail-50: #ecfdf5;
+  --color-retail-100: #d1fae5;
+  --color-retail-200: #a7f3d0;
+  --color-retail-300: #6ee7b7;
+  --color-retail-400: #34d399;
+  --color-retail-500: #10b981;
+  --color-retail-600: #059669;
+  --color-retail-700: #047857;
+  --color-retail-800: #065f46;
+  --color-retail-900: #064e3b;
+  --color-retail-950: #022c22;
+
+  /* Tonos intermedios usados en header, login y botones de alerta */
+  --color-slate-750: #293548;
+  --color-slate-850: #162032;
+  --color-rose-650: #d11a44;
+}
+
 @layer base {
   :root {
-    --color-primary: #1E35B0;
-    --color-primary-dark: #0A1338;
-    --color-accent: #2554EB;
+    --color-primary: #059669;
+    --color-primary-dark: #064e3b;
+    --color-accent: #10b981;
     --bg-page: #F8FAFC;
     --border-subtle: #E2E8F0;
     --text-primary: #0F172A;
@@ -20,11 +40,17 @@
     margin: 0;
     padding: 0;
     min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
   }
 
   /* Accessible focus indicators */
   :focus-visible {
-    outline: 2px solid #2554EB;
+    outline: 2px solid #059669;
     outline-offset: 2px;
   }
 

@@ -4,7 +4,7 @@
     <div class="absolute -top-32 -left-32 w-96 h-96 bg-emerald-600/20 rounded-full blur-3xl pointer-events-none"></div>
     <div class="absolute -bottom-32 -right-32 w-96 h-96 bg-blue-600/20 rounded-full blur-3xl pointer-events-none"></div>
 
-    <div class="max-w-md w-full bg-slate-850 border border-slate-800 rounded-2xl p-8 shadow-2xl space-y-6 relative z-10">
+    <div class="max-w-md w-full bg-slate-850 border border-slate-800 rounded-2xl p-5 sm:p-8 shadow-2xl space-y-6 relative z-10">
       <!-- Logo y Título Corporativo -->
       <div class="text-center space-y-2">
         <div class="w-14 h-14 rounded-2xl bg-emerald-600 text-white font-black text-2xl flex items-center justify-center mx-auto shadow-lg shadow-emerald-600/30">
@@ -75,7 +75,7 @@
         <button
           type="submit"
           :disabled="isLoading"
-          class="w-full bg-retail-600 hover:bg-retail-700 disabled:opacity-50 text-white font-bold py-3 rounded-xl shadow-lg transition text-sm cursor-pointer"
+          class="w-full bg-retail-600 hover:bg-retail-700 active:bg-retail-800 disabled:opacity-50 text-white font-bold py-3 rounded-xl shadow-lg shadow-retail-900/30 transition text-sm cursor-pointer"
         >
           {{ isLoading ? 'Validando credenciales...' : 'Ingresar al Sistema' }}
         </button>

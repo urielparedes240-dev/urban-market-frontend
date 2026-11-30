@@ -7,8 +7,8 @@
           <ArchiveBoxIcon class="w-6 h-6 text-retail-400" />
         </div>
         <div>
-          <div class="flex items-center gap-2">
-            <h1 class="text-xl font-bold text-slate-900 tracking-tight">Inventario Multi-Sede Centralizado</h1>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">Inventario Multi-Sede Centralizado</h1>
             <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
               {{ authStore.isAdmin ? 'Gestión Integral & Catálogo' : 'Consulta de Precios y Stock' }}
             </span>
@@ -112,7 +112,7 @@
       <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 border-b border-slate-100 pb-3">
         <!-- Buscador, categoría y estado -->
         <div class="flex flex-wrap items-center gap-3 flex-1">
-          <div class="relative min-w-[240px] flex-1 max-w-md">
+          <div class="relative w-full sm:min-w-[240px] sm:flex-1 max-w-md">
             <input
               v-model="searchQuery"
               type="text"
@@ -444,7 +444,7 @@
               </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-2">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
               <label
                 v-for="b in branchStore.branches"
                 :key="b.id"
@@ -475,12 +475,12 @@
               2. Tipo de Acción de Stock:
             </label>
 
-            <div class="grid grid-cols-3 gap-2">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <button
                 type="button"
                 @click="adjustMode = 'add'"
-                class="py-2 px-3 rounded-lg font-bold text-xs border transition flex items-center justify-center gap-1.5"
-                :class="adjustMode === 'add' ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs' : 'bg-white text-slate-700 border-slate-300'"
+                class="py-2 px-3 rounded-lg font-bold text-xs border transition flex items-center justify-center gap-1.5 cursor-pointer"
+                :class="adjustMode === 'add' ? 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600 shadow-xs' : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-300'"
               >
                 <PlusIcon class="w-4 h-4" />
                 <span>Ingresar (+X)</span>
@@ -489,8 +489,8 @@
               <button
                 type="button"
                 @click="adjustMode = 'subtract'"
-                class="py-2 px-3 rounded-lg font-bold text-xs border transition flex items-center justify-center gap-1.5"
-                :class="adjustMode === 'subtract' ? 'bg-amber-600 text-white border-amber-600 shadow-xs' : 'bg-white text-slate-700 border-slate-300'"
+                class="py-2 px-3 rounded-lg font-bold text-xs border transition flex items-center justify-center gap-1.5 cursor-pointer"
+                :class="adjustMode === 'subtract' ? 'bg-amber-600 hover:bg-amber-700 text-white border-amber-600 shadow-xs' : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-300'"
               >
                 <MinusIcon class="w-4 h-4" />
                 <span>Restar / Merma (-X)</span>
@@ -499,8 +499,8 @@
               <button
                 type="button"
                 @click="adjustMode = 'set'"
-                class="py-2 px-3 rounded-lg font-bold text-xs border transition flex items-center justify-center gap-1.5"
-                :class="adjustMode === 'set' ? 'bg-slate-900 text-white border-slate-900 shadow-xs' : 'bg-white text-slate-700 border-slate-300'"
+                class="py-2 px-3 rounded-lg font-bold text-xs border transition flex items-center justify-center gap-1.5 cursor-pointer"
+                :class="adjustMode === 'set' ? 'bg-slate-900 hover:bg-slate-800 text-white border-slate-900 shadow-xs' : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-300'"
               >
                 <CheckIcon class="w-4 h-4" />
                 <span>Fijar Exacto (=X)</span>
@@ -573,7 +573,7 @@
             <button
               type="button"
               @click="showAdjustMultiModal = false"
-              class="px-4 py-2 font-semibold text-slate-600 hover:bg-slate-100 rounded-lg"
+              class="px-4 py-2 font-semibold text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 hover:border-slate-400 rounded-lg transition cursor-pointer"
             >
               Cancelar
             </button>
@@ -615,7 +615,7 @@
             </div>
           </div>
 
-          <div class="grid grid-cols-3 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label class="block font-semibold text-slate-700 mb-1">SKU Interno *</label>
               <input type="text" v-model="newProductForm.sku" class="w-full p-2 border border-slate-300 rounded-lg font-mono" placeholder="BEB-0199" required />
@@ -634,7 +634,7 @@
             </div>
           </div>
 
-          <div class="grid grid-cols-3 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label class="block font-semibold text-slate-700 mb-1">Precio Venta PVP (S/) *</label>
               <input type="number" step="0.10" min="0.10" v-model.number="newProductForm.price" class="w-full p-2 border border-slate-300 rounded-lg font-mono font-bold text-slate-900" placeholder="6.50" required />
@@ -658,7 +658,7 @@
             </div>
           </div>
 
-          <div class="grid grid-cols-2 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label class="block font-semibold text-slate-700 mb-1">Stock Mínimo de Alerta *</label>
               <input type="number" min="0" v-model.number="newProductForm.minStock" class="w-full p-2 border border-slate-300 rounded-lg font-mono" placeholder="15" required />
@@ -702,7 +702,7 @@
             <button
               type="button"
               @click="showNewProductModal = false"
-              class="px-4 py-2 font-semibold text-slate-600 hover:bg-slate-100 rounded-lg"
+              class="px-4 py-2 font-semibold text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 hover:border-slate-400 rounded-lg transition cursor-pointer"
             >
               Cancelar
             </button>
@@ -732,7 +732,7 @@
         </div>
 
         <form @submit.prevent="guardarModificacionProducto" class="space-y-3.5">
-          <div class="grid grid-cols-2 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label class="block font-semibold text-slate-700 mb-1">Nombre Comercial</label>
               <input type="text" v-model="editProductForm.name" class="w-full p-2 border border-slate-300 rounded-lg" required />
@@ -743,7 +743,7 @@
             </div>
           </div>
 
-          <div class="grid grid-cols-3 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label class="block font-semibold text-slate-700 mb-1">SKU</label>
               <input type="text" v-model="editProductForm.sku" class="w-full p-2 border border-slate-300 rounded-lg font-mono" required />
@@ -760,7 +760,7 @@
             </div>
           </div>
 
-          <div class="grid grid-cols-4 gap-3">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
             <div>
               <label class="block font-semibold text-slate-700 mb-1">Precio Venta (S/)</label>
               <input type="number" step="0.10" min="0" v-model.number="editProductForm.price" class="w-full p-2 border border-slate-300 rounded-lg font-mono font-bold" required />
@@ -795,7 +795,7 @@
             <button
               type="button"
               @click="showEditProductModal = false"
-              class="px-4 py-2 font-semibold text-slate-600 hover:bg-slate-100 rounded-lg"
+              class="px-4 py-2 font-semibold text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 hover:border-slate-400 rounded-lg transition cursor-pointer"
             >
               Cancelar
             </button>
@@ -888,7 +888,7 @@
             </select>
           </div>
 
-          <div class="grid grid-cols-2 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label class="block font-semibold text-slate-700 mb-1">Sede de Origen</label>
               <select v-model="transferForm.originBranchId" class="w-full p-2 border border-slate-300 rounded-lg text-xs" required>
@@ -913,7 +913,7 @@
             </div>
           </div>
 
-          <div class="grid grid-cols-2 gap-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label class="block font-semibold text-slate-700 mb-1">Cantidad a Transferir (Unidades)</label>
               <input

@@ -7,8 +7,8 @@
           <ChartBarIcon class="w-6 h-6 text-retail-400" />
         </div>
         <div>
-          <div class="flex items-center gap-2">
-            <h1 class="text-xl font-bold text-slate-900 tracking-tight">Dashboard Global de Cadena</h1>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">Dashboard Global de Cadena</h1>
             <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
               Gerencia General
             </span>

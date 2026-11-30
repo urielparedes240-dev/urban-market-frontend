@@ -22,8 +22,8 @@
           <BanknotesIcon v-else class="w-6 h-6" />
         </div>
         <div>
-          <div class="flex items-center gap-2">
-            <h1 class="text-xl font-bold text-slate-900 tracking-tight">
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="text-lg sm:text-xl font-bold text-slate-900 tracking-tight">
               {{
                 authStore.isAdmin
                   ? "Auditoría y Supervisión de Cajas"
@@ -390,14 +390,14 @@
                 />
               </div>
 
-              <div class="flex items-center gap-2 pt-1">
+              <div class="flex flex-wrap items-center gap-2 pt-1">
                 <span class="text-[11px] text-slate-500">Montos rápidos:</span>
                 <button
                   v-for="preset in [150, 200, 250, 300]"
                   :key="preset"
                   type="button"
                   @click="initialCashAmount = preset"
-                  class="px-2.5 py-0.5 rounded bg-white border border-slate-200 text-xs font-medium text-slate-700 hover:border-retail-500 hover:text-retail-700 transition cursor-pointer"
+                  class="px-2.5 py-1 rounded-md bg-white hover:bg-retail-50 border border-slate-300 text-xs font-semibold text-slate-700 hover:border-retail-500 hover:text-retail-700 transition cursor-pointer"
                 >
                   S/ {{ preset }}.00
                 </button>
@@ -606,11 +606,11 @@
                 ></textarea>
               </div>
 
-              <div class="flex items-center gap-3 pt-2">
+              <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2">
                 <button
                   type="submit"
                   :disabled="isSubmitting"
-                  class="flex-1 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold py-3 px-4 rounded-xl shadow transition flex items-center justify-center gap-2 text-sm focus:ring-4 focus:ring-rose-500/20 cursor-pointer"
+                  class="flex-1 bg-rose-600 hover:bg-rose-700 active:bg-rose-800 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold py-3 px-4 rounded-xl shadow transition flex items-center justify-center gap-2 text-sm focus:ring-4 focus:ring-rose-500/20 cursor-pointer"
                 >
                   <LockClosedIcon v-if="!isSubmitting" class="w-4 h-4" />
                   <span v-else class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
@@ -620,7 +620,7 @@
                 <button
                   type="button"
                   @click="irAlPos"
-                  class="bg-retail-50 hover:bg-retail-100 text-retail-700 font-semibold py-3 px-5 rounded-xl border border-retail-200 transition text-sm flex items-center gap-2 cursor-pointer"
+                  class="bg-retail-50 hover:bg-retail-100 active:bg-retail-200 text-retail-800 font-bold py-3 px-5 rounded-xl border border-retail-300 hover:border-retail-400 transition text-sm flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <ShoppingCartIcon class="w-4 h-4" />
                   <span>Continuar Vendiendo</span>
@@ -966,14 +966,14 @@
           <button
             type="button"
             @click="showBreakdownModal = false"
-            class="px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100 rounded-lg cursor-pointer"
+            class="px-4 py-2 text-xs font-semibold text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 hover:border-slate-400 rounded-lg transition cursor-pointer"
           >
             Cancelar
           </button>
           <button
             type="button"
             @click="aplicarDesglose"
-            class="px-4 py-2 text-xs font-bold bg-retail-600 hover:bg-retail-700 text-white rounded-lg shadow-sm cursor-pointer"
+            class="px-4 py-2 text-xs font-bold bg-retail-600 hover:bg-retail-700 active:bg-retail-800 text-white rounded-lg shadow-sm transition cursor-pointer"
           >
             Aplicar S/ {{ sumaDesglose.toFixed(2) }}
           </button>
