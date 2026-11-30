@@ -10,7 +10,7 @@
           <div class="flex items-center gap-2">
             <h1 class="text-xl font-bold text-slate-900 tracking-tight">Inventario Multi-Sede Centralizado</h1>
             <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
-              Gestión Integral & Catálogo
+              {{ authStore.isAdmin ? 'Gestión Integral & Catálogo' : 'Consulta de Precios y Stock' }}
             </span>
           </div>
           <p class="text-xs text-slate-500 mt-0.5">
@@ -36,17 +36,21 @@
           </select>
         </div>
 
-        <!-- Botón Traslado entre Sedes -->
+        <!-- Botón Traslado entre Sedes (Solo Admin) -->
         <button
+          v-if="authStore.isAdmin"
           @click="abrirModalTraslado"
-          class="inline-flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 text-white font-semibold px-3 py-2 rounded-lg text-xs shadow-sm transition cursor-pointer"
+          :disabled="branchStore.branches.length < 2 || activeProductsList.length === 0"
+          class="inline-flex items-center gap-1.5 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold px-3 py-2 rounded-lg text-xs shadow-sm transition cursor-pointer"
+          :title="branchStore.branches.length < 2 ? 'Se requieren al menos 2 sedes para trasladar stock' : 'Realizar traslado entre sedes'"
         >
           <ArrowsRightLeftIcon class="w-4 h-4 text-retail-400" />
           <span>Traslados</span>
         </button>
 
-        <!-- Botón Agregar Nuevo Producto -->
+        <!-- Botón Agregar Nuevo Producto (Solo Admin) -->
         <button
+          v-if="authStore.isAdmin"
           @click="abrirNuevoProducto"
           class="inline-flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 active:bg-black text-white font-bold px-3.5 py-2 rounded-lg text-xs shadow-sm transition cursor-pointer"
         >
@@ -103,12 +107,11 @@
       </div>
     </div>
 
-    <!-- TABLA DE ALTA DENSIDAD DE DATOS (DATA-HEAVY) -->
+    <!-- TABLA DE ALTA DENSIDAD DE DATOS -->
     <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-4">
       <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 border-b border-slate-100 pb-3">
         <!-- Buscador, categoría y estado -->
         <div class="flex flex-wrap items-center gap-3 flex-1">
-          <!-- Buscador -->
           <div class="relative min-w-[240px] flex-1 max-w-md">
             <input
               v-model="searchQuery"
@@ -119,7 +122,6 @@
             <MagnifyingGlassIcon class="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
           </div>
 
-          <!-- Filtro de Categoría -->
           <select
             v-model="categoryFilter"
             class="bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 py-2 px-3 focus:outline-none focus:ring-2 focus:ring-retail-500"
@@ -128,7 +130,6 @@
             <option v-for="c in categories" :key="c" :value="c">{{ c }}</option>
           </select>
 
-          <!-- Filtro de Estado (Activos / Dados de Baja) -->
           <select
             v-model="statusFilter"
             class="bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 py-2 px-3 focus:outline-none focus:ring-2 focus:ring-retail-500 font-semibold"
@@ -155,12 +156,15 @@
               <th class="py-2.5 px-3 text-right">Precio Venta</th>
               <th class="py-2.5 px-3 text-right">Costo Unit.</th>
               <th class="py-2.5 px-3 text-right">Margen</th>
-              <!-- Si es todas las sedes, muestra columnas por sucursal -->
+              <!-- Columnas dinámicas según branchStore.branches -->
               <template v-if="selectedBranch === 'all'">
-                <th class="py-2.5 px-3 text-center text-slate-700">Miraflores</th>
-                <th class="py-2.5 px-3 text-center text-slate-700">San Isidro</th>
-                <th class="py-2.5 px-3 text-center text-slate-700">Surco</th>
-                <th class="py-2.5 px-3 text-center text-slate-700">Los Olivos</th>
+                <th
+                  v-for="b in branchStore.branches"
+                  :key="b.id"
+                  class="py-2.5 px-3 text-center text-slate-700"
+                >
+                  {{ b.district || b.name }}
+                </th>
                 <th class="py-2.5 px-3 text-center font-bold text-slate-900 bg-slate-100">Stock Total</th>
               </template>
               <template v-else>
@@ -169,26 +173,47 @@
               </template>
               <th class="py-2.5 px-3 text-center">Estado Catálogo</th>
               <th class="py-2.5 px-3 text-center">Nivel Stock</th>
-              <th class="py-2.5 px-3 text-center min-w-[130px]">Acciones</th>
+              <th v-if="authStore.isAdmin" class="py-2.5 px-3 text-center min-w-[130px]">Acciones</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100 text-slate-700">
-            <tr 
-              v-for="prod in tableFilteredProducts" 
-              :key="prod.id" 
+            <tr v-if="inventoryStore.isLoading && inventoryStore.products.length === 0">
+              <td :colspan="totalTableColumns" class="py-8 text-center text-slate-400">
+                Cargando inventario desde el servidor...
+              </td>
+            </tr>
+            <tr v-else-if="tableFilteredProducts.length === 0">
+              <td :colspan="totalTableColumns" class="py-8 text-center text-slate-400">
+                No se encontraron productos con los filtros actuales.
+              </td>
+            </tr>
+            <tr
+              v-for="prod in tableFilteredProducts"
+              :key="prod.id"
               class="hover:bg-slate-50/80 transition"
               :class="prod.status === 'de_baja' ? 'bg-slate-50/60 opacity-75' : ''"
             >
               <!-- SKU y Código de Barras -->
               <td class="py-2.5 px-3 whitespace-nowrap">
                 <span class="font-mono font-bold text-slate-900">{{ prod.sku }}</span>
-                <p class="font-mono text-[10px] text-slate-400">{{ prod.barcode }}</p>
+                <p class="font-mono text-[10px] text-slate-400">{{ prod.barcode || 'Sin código' }}</p>
               </td>
 
-              <!-- Nombre e Imagen -->
+              <!-- Nombre e Imagen con fallback -->
               <td class="py-2.5 px-3">
                 <div class="flex items-center gap-2.5">
-                  <img :src="prod.image" :alt="prod.name" class="w-8 h-8 rounded object-cover border border-slate-200 shrink-0" />
+                  <img
+                    v-if="prod.image"
+                    :src="prod.image"
+                    :alt="prod.name"
+                    class="w-8 h-8 rounded object-cover border border-slate-200 shrink-0"
+                  />
+                  <div
+                    v-else
+                    class="w-8 h-8 rounded bg-slate-100 border border-slate-200 flex items-center justify-center text-[9px] font-mono text-slate-400 shrink-0"
+                  >
+                    IMG
+                  </div>
                   <div>
                     <div class="flex items-center gap-1.5">
                       <p class="font-bold text-slate-900 line-clamp-1">{{ prod.name }}</p>
@@ -196,7 +221,7 @@
                         POS
                       </span>
                     </div>
-                    <span class="text-[10px] text-slate-500">{{ prod.brand }} • {{ prod.unit }}</span>
+                    <span class="text-[10px] text-slate-500">{{ prod.brand || 'Genérica' }} • {{ prod.unit }}</span>
                   </div>
                 </div>
               </td>
@@ -220,22 +245,18 @@
 
               <!-- Margen Bruto % -->
               <td class="py-2.5 px-3 text-right font-mono font-semibold text-emerald-700">
-                {{ (((prod.price - prod.cost) / prod.price) * 100).toFixed(0) }}%
+                {{ prod.price > 0 ? (((prod.price - prod.cost) / prod.price) * 100).toFixed(0) : 0 }}%
               </td>
 
-              <!-- Desglose por sede si está en modo consolidado -->
+              <!-- Desglose dinámico por sede -->
               <template v-if="selectedBranch === 'all'">
-                <td class="py-2.5 px-3 text-center font-mono" :class="getStockCellClass(prod.stockByBranch['sede-miraflores'], prod.minStock)">
-                  {{ prod.stockByBranch['sede-miraflores'] ?? 0 }}
-                </td>
-                <td class="py-2.5 px-3 text-center font-mono" :class="getStockCellClass(prod.stockByBranch['sede-san-isidro'], prod.minStock)">
-                  {{ prod.stockByBranch['sede-san-isidro'] ?? 0 }}
-                </td>
-                <td class="py-2.5 px-3 text-center font-mono" :class="getStockCellClass(prod.stockByBranch['sede-surco'], prod.minStock)">
-                  {{ prod.stockByBranch['sede-surco'] ?? 0 }}
-                </td>
-                <td class="py-2.5 px-3 text-center font-mono" :class="getStockCellClass(prod.stockByBranch['sede-los-olivos'], prod.minStock)">
-                  {{ prod.stockByBranch['sede-los-olivos'] ?? 0 }}
+                <td
+                  v-for="b in branchStore.branches"
+                  :key="b.id"
+                  class="py-2.5 px-3 text-center font-mono"
+                  :class="getStockCellClass(prod.stockByBranch[b.id], prod.minStock)"
+                >
+                  {{ prod.stockByBranch[b.id] ?? 0 }}
                 </td>
                 <td class="py-2.5 px-3 text-center font-mono font-bold text-slate-900 bg-slate-50">
                   {{ inventoryStore.getTotalStock(prod) }}
@@ -250,16 +271,16 @@
                 </td>
               </template>
 
-              <!-- Estado Catálogo (Activo / Dado de Baja) -->
+              <!-- Estado Catálogo -->
               <td class="py-2.5 px-3 text-center whitespace-nowrap">
-                <span 
+                <span
                   v-if="prod.status === 'de_baja'"
                   class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-200 text-slate-700 border border-slate-300"
                   :title="prod.deactivationReason || 'Dado de baja'"
                 >
                   DADO DE BAJA
                 </span>
-                <span 
+                <span
                   v-else
                   class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200"
                 >
@@ -269,7 +290,7 @@
 
               <!-- Nivel Semántico de Stock -->
               <td class="py-2.5 px-3 text-center whitespace-nowrap">
-                <span 
+                <span
                   class="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider border"
                   :class="getStatusBadgeClass(inventoryStore.getStockStatus(prod, selectedBranch))"
                 >
@@ -277,10 +298,9 @@
                 </span>
               </td>
 
-              <!-- ACCIONES EXPANDIDAS REQUERIDAS CON ALTA VISIBILIDAD Y HOVER DEFINIDO -->
-              <td class="py-2.5 px-3 text-center whitespace-nowrap">
+              <!-- ACCIONES (Solo Admin) -->
+              <td v-if="authStore.isAdmin" class="py-2.5 px-3 text-center whitespace-nowrap">
                 <div class="flex items-center justify-center gap-1.5">
-                  <!-- 1. Ajuste de Stock Multi-Sede -->
                   <button
                     @click="abrirAjusteMulti(prod)"
                     class="p-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-600 text-emerald-800 hover:text-white border-2 border-emerald-300 hover:border-emerald-600 shadow-xs transition-all active:scale-95 cursor-pointer font-bold flex items-center"
@@ -289,7 +309,6 @@
                     <AdjustmentsHorizontalIcon class="w-4 h-4" />
                   </button>
 
-                  <!-- 2. Modificar Producto -->
                   <button
                     @click="abrirModificarProducto(prod)"
                     class="p-1.5 rounded-lg bg-blue-50 hover:bg-blue-600 text-blue-800 hover:text-white border-2 border-blue-300 hover:border-blue-600 shadow-xs transition-all active:scale-95 cursor-pointer font-bold flex items-center"
@@ -298,7 +317,6 @@
                     <PencilSquareIcon class="w-4 h-4" />
                   </button>
 
-                  <!-- 3. Dar de Baja / Reactivar Producto (NO eliminar) -->
                   <button
                     v-if="prod.status !== 'de_baja'"
                     @click="abrirConfirmarBaja(prod)"
@@ -323,7 +341,67 @@
       </div>
     </div>
 
-    <!-- MODAL 1: AJUSTE DE STOCK FÍSICO MULTI-SEDE (SELECCIONAR 1 O MÁS SEDES Y ACCIONES RÁPIDAS) -->
+    <!-- HISTORIAL DE TRASLADOS ENTRE SEDES -->
+    <div class="bg-white rounded-xl border border-slate-200 shadow-sm p-5 space-y-4">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div>
+          <h2 class="text-sm font-bold text-slate-900 flex items-center gap-2">
+            <ArrowsRightLeftIcon class="w-4 h-4 text-retail-600" />
+            Historial de Traslados entre Sedes
+          </h2>
+          <p class="text-xs text-slate-500">
+            Registro auditado de transferencias internas de mercadería.
+          </p>
+        </div>
+        <span class="text-xs text-slate-500 font-mono">
+          {{ inventoryStore.transfers.length }} traslados
+        </span>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-xs text-left">
+          <thead class="bg-slate-50 text-slate-500 uppercase tracking-wider text-[10px] border-b border-slate-200">
+            <tr>
+              <th class="py-2 px-3">Código</th>
+              <th class="py-2 px-3">Fecha</th>
+              <th class="py-2 px-3">Producto</th>
+              <th class="py-2 px-3">Origen → Destino</th>
+              <th class="py-2 px-3 text-right">Cantidad</th>
+              <th class="py-2 px-3">Guía</th>
+              <th class="py-2 px-3">Responsable</th>
+              <th class="py-2 px-3 text-center">Estado</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100 text-slate-700">
+            <tr v-if="inventoryStore.transfers.length === 0">
+              <td colspan="8" class="py-6 text-center text-slate-400">
+                Aún no hay traslados registrados entre sedes.
+              </td>
+            </tr>
+            <tr v-for="trf in inventoryStore.transfers" :key="trf.id" class="hover:bg-slate-50/80">
+              <td class="py-2.5 px-3 font-mono font-bold text-slate-900">{{ trf.code }}</td>
+              <td class="py-2.5 px-3 font-mono text-slate-500">{{ trf.date || '-' }}</td>
+              <td class="py-2.5 px-3 font-semibold text-slate-800">{{ trf.productName }}</td>
+              <td class="py-2.5 px-3">
+                <span>{{ branchStore.getBranchName(trf.originBranchId) }}</span>
+                <span class="mx-1.5 text-slate-400">→</span>
+                <span class="font-semibold text-slate-900">{{ branchStore.getBranchName(trf.destBranchId) }}</span>
+              </td>
+              <td class="py-2.5 px-3 text-right font-mono font-bold text-emerald-700">{{ trf.quantity }}</td>
+              <td class="py-2.5 px-3 font-mono text-slate-500">{{ trf.guideNumber || '-' }}</td>
+              <td class="py-2.5 px-3">{{ trf.responsible }}</td>
+              <td class="py-2.5 px-3 text-center">
+                <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  {{ trf.status }}
+                </span>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- MODAL 1: AJUSTE DE STOCK FÍSICO MULTI-SEDE -->
     <div v-if="showAdjustMultiModal && selectedProductForAdjust" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
       <div class="bg-white rounded-2xl max-w-xl w-full p-6 shadow-2xl space-y-5 text-xs max-h-[90vh] overflow-y-auto">
         <div class="flex items-center justify-between border-b border-slate-100 pb-3">
@@ -342,24 +420,23 @@
         </div>
 
         <form @submit.prevent="ejecutarAjusteMulti" class="space-y-4">
-          <!-- Paso 1: Selección de 1 o más Sedes -->
           <div>
             <div class="flex items-center justify-between mb-2">
               <label class="font-bold text-slate-800 uppercase tracking-wide text-[11px]">
                 1. Selecciona las Sedes a Modificar:
               </label>
               <div class="flex gap-2 text-[11px]">
-                <button 
-                  type="button" 
-                  @click="seleccionarTodasSedes" 
+                <button
+                  type="button"
+                  @click="seleccionarTodasSedes"
                   class="text-retail-700 font-semibold hover:underline"
                 >
                   Todas las sedes
                 </button>
                 <span class="text-slate-300">|</span>
-                <button 
-                  type="button" 
-                  @click="selectedBranchesForAdjust = []" 
+                <button
+                  type="button"
+                  @click="selectedBranchesForAdjust = []"
                   class="text-slate-500 hover:underline"
                 >
                   Limpiar
@@ -393,7 +470,6 @@
             </p>
           </div>
 
-          <!-- Paso 2: Acción Rápida (Ingresar, Restar o Fijar) -->
           <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 space-y-3">
             <label class="font-bold text-slate-800 uppercase tracking-wide text-[11px] block">
               2. Tipo de Acción de Stock:
@@ -431,7 +507,6 @@
               </button>
             </div>
 
-            <!-- Cantidad a aplicar -->
             <div>
               <div class="flex items-center justify-between mb-1">
                 <span class="text-xs font-semibold text-slate-700">
@@ -453,6 +528,7 @@
               <input
                 type="number"
                 min="0"
+                step="1"
                 v-model.number="adjustAmount"
                 class="w-full p-2 bg-white border border-slate-300 rounded-lg text-sm font-mono font-bold text-slate-900 focus:ring-2 focus:ring-retail-500 focus:outline-none"
                 required
@@ -460,14 +536,13 @@
             </div>
           </div>
 
-          <!-- Previsualización de cómo quedará el stock por sede -->
           <div v-if="selectedBranchesForAdjust.length > 0" class="border border-slate-200 rounded-xl p-3 bg-white">
             <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-2">
               Previsualización de Stock Resultante:
             </span>
             <div class="grid grid-cols-2 gap-2 text-xs">
-              <div 
-                v-for="bId in selectedBranchesForAdjust" 
+              <div
+                v-for="bId in selectedBranchesForAdjust"
                 :key="bId"
                 class="flex items-center justify-between p-2 rounded bg-slate-50 border border-slate-100"
               >
@@ -481,7 +556,6 @@
             </div>
           </div>
 
-          <!-- Motivo del Ajuste Obligatorio -->
           <div>
             <label class="block font-semibold text-slate-700 mb-1">
               Motivo del Ajuste (Obligatorio para Auditoría):
@@ -490,7 +564,7 @@
               type="text"
               v-model="adjustReasonText"
               class="w-full p-2.5 border border-slate-300 rounded-lg text-xs"
-              placeholder="Ej: Inventario físico mensual, merma por rotura de envase, ingreso masivo por compra mayorista"
+              placeholder="Ej: Inventario físico mensual, merma por rotura de envase"
               required
             />
           </div>
@@ -505,10 +579,10 @@
             </button>
             <button
               type="submit"
-              :disabled="selectedBranchesForAdjust.length === 0"
+              :disabled="selectedBranchesForAdjust.length === 0 || isSubmitting"
               class="px-4 py-2 font-bold bg-slate-900 hover:bg-slate-800 active:bg-black disabled:opacity-50 text-white rounded-lg shadow-sm cursor-pointer transition-colors duration-150"
             >
-              Aplicar Ajuste Multi-Sede
+              {{ isSubmitting ? 'Aplicando...' : 'Aplicar Ajuste Multi-Sede' }}
             </button>
           </div>
         </form>
@@ -548,8 +622,8 @@
             </div>
 
             <div>
-              <label class="block font-semibold text-slate-700 mb-1">Código de Barras *</label>
-              <input type="text" v-model="newProductForm.barcode" class="w-full p-2 border border-slate-300 rounded-lg font-mono" placeholder="7750123456789" required />
+              <label class="block font-semibold text-slate-700 mb-1">Código de Barras</label>
+              <input type="text" v-model="newProductForm.barcode" class="w-full p-2 border border-slate-300 rounded-lg font-mono" placeholder="7750123456789" />
             </div>
 
             <div>
@@ -587,7 +661,7 @@
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="block font-semibold text-slate-700 mb-1">Stock Mínimo de Alerta *</label>
-              <input type="number" min="1" v-model.number="newProductForm.minStock" class="w-full p-2 border border-slate-300 rounded-lg font-mono" placeholder="15" required />
+              <input type="number" min="0" v-model.number="newProductForm.minStock" class="w-full p-2 border border-slate-300 rounded-lg font-mono" placeholder="15" required />
             </div>
 
             <div class="flex items-center gap-2 pt-6">
@@ -598,14 +672,16 @@
             </div>
           </div>
 
-          <!-- Stock Inicial en cada Sede -->
-          <div class="bg-slate-50 p-3 rounded-xl border border-slate-200">
+          <!-- Stock Inicial Dinámico por Sucursal -->
+          <div v-if="branchStore.branches.length > 0" class="bg-slate-50 p-3 rounded-xl border border-slate-200">
             <span class="text-[11px] font-bold text-slate-700 uppercase tracking-wide block mb-2">
               Stock Inicial por Sucursal (Opcional):
             </span>
             <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
               <div v-for="b in branchStore.branches" :key="b.id">
-                <label class="block text-[10px] text-slate-500 mb-0.5 truncate">{{ b.district }}</label>
+                <label class="block text-[10px] text-slate-500 mb-0.5 truncate" :title="b.name">
+                  {{ b.district || b.name }}
+                </label>
                 <input
                   type="number"
                   min="0"
@@ -619,7 +695,7 @@
 
           <div>
             <label class="block font-semibold text-slate-700 mb-1">URL de Imagen (Opcional)</label>
-            <input type="text" v-model="newProductForm.image" class="w-full p-2 border border-slate-300 rounded-lg text-xs" placeholder="https://images.unsplash.com/..." />
+            <input type="text" v-model="newProductForm.image" class="w-full p-2 border border-slate-300 rounded-lg text-xs" placeholder="https://..." />
           </div>
 
           <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
@@ -632,9 +708,10 @@
             </button>
             <button
               type="submit"
-              class="px-4 py-2 font-bold bg-slate-900 hover:bg-slate-800 active:bg-black text-white rounded-lg shadow-sm cursor-pointer transition-colors duration-150"
+              :disabled="isSubmitting"
+              class="px-4 py-2 font-bold bg-slate-900 hover:bg-slate-800 active:bg-black disabled:opacity-50 text-white rounded-lg shadow-sm cursor-pointer transition-colors duration-150"
             >
-              Guardar en Catálogo
+              {{ isSubmitting ? 'Guardando...' : 'Guardar en Catálogo' }}
             </button>
           </div>
         </form>
@@ -662,7 +739,7 @@
             </div>
             <div>
               <label class="block font-semibold text-slate-700 mb-1">Marca</label>
-              <input type="text" v-model="editProductForm.brand" class="w-full p-2 border border-slate-300 rounded-lg" required />
+              <input type="text" v-model="editProductForm.brand" class="w-full p-2 border border-slate-300 rounded-lg" />
             </div>
           </div>
 
@@ -673,7 +750,7 @@
             </div>
             <div>
               <label class="block font-semibold text-slate-700 mb-1">Código de Barras</label>
-              <input type="text" v-model="editProductForm.barcode" class="w-full p-2 border border-slate-300 rounded-lg font-mono" required />
+              <input type="text" v-model="editProductForm.barcode" class="w-full p-2 border border-slate-300 rounded-lg font-mono" />
             </div>
             <div>
               <label class="block font-semibold text-slate-700 mb-1">Categoría</label>
@@ -683,31 +760,35 @@
             </div>
           </div>
 
-          <div class="grid grid-cols-3 gap-3">
+          <div class="grid grid-cols-4 gap-3">
             <div>
               <label class="block font-semibold text-slate-700 mb-1">Precio Venta (S/)</label>
-              <input type="number" step="0.10" v-model.number="editProductForm.price" class="w-full p-2 border border-slate-300 rounded-lg font-mono font-bold" required />
+              <input type="number" step="0.10" min="0" v-model.number="editProductForm.price" class="w-full p-2 border border-slate-300 rounded-lg font-mono font-bold" required />
             </div>
             <div>
-              <label class="block font-semibold text-slate-700 mb-1">Costo Unitario (S/)</label>
-              <input type="number" step="0.10" v-model.number="editProductForm.cost" class="w-full p-2 border border-slate-300 rounded-lg font-mono" required />
+              <label class="block font-semibold text-slate-700 mb-1">Costo Unit. (S/)</label>
+              <input type="number" step="0.10" min="0" v-model.number="editProductForm.cost" class="w-full p-2 border border-slate-300 rounded-lg font-mono" required />
+            </div>
+            <div>
+              <label class="block font-semibold text-slate-700 mb-1">Unidad</label>
+              <select v-model="editProductForm.unit" class="w-full p-2 border border-slate-300 rounded-lg">
+                <option value="Und">Und</option>
+                <option value="Botella">Botella</option>
+                <option value="Lata">Lata</option>
+                <option value="Bolsa">Bolsa</option>
+                <option value="Kg">Kg</option>
+                <option value="Pack">Pack</option>
+              </select>
             </div>
             <div>
               <label class="block font-semibold text-slate-700 mb-1">Stock Mínimo</label>
-              <input type="number" v-model.number="editProductForm.minStock" class="w-full p-2 border border-slate-300 rounded-lg font-mono" required />
+              <input type="number" min="0" v-model.number="editProductForm.minStock" class="w-full p-2 border border-slate-300 rounded-lg font-mono" required />
             </div>
           </div>
 
           <div>
             <label class="block font-semibold text-slate-700 mb-1">URL de Imagen</label>
             <input type="text" v-model="editProductForm.image" class="w-full p-2 border border-slate-300 rounded-lg text-xs" />
-          </div>
-
-          <div class="flex items-center gap-2">
-            <input type="checkbox" id="editFastSale" v-model="editProductForm.isFastSale" class="rounded text-slate-900 focus:ring-slate-800 cursor-pointer" />
-            <label for="editFastSale" class="font-medium text-slate-800 cursor-pointer">
-              Venta rápida destacada en POS
-            </label>
           </div>
 
           <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
@@ -720,16 +801,17 @@
             </button>
             <button
               type="submit"
-              class="px-4 py-2 font-bold bg-blue-600 hover:bg-blue-700 text-white rounded-lg shadow-sm"
+              :disabled="isSubmitting"
+              class="px-4 py-2 font-bold bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white rounded-lg shadow-sm"
             >
-              Guardar Cambios
+              {{ isSubmitting ? 'Guardando...' : 'Guardar Cambios' }}
             </button>
           </div>
         </form>
       </div>
     </div>
 
-    <!-- MODAL 4: CONFIRMAR DAR DE BAJA PRODUCTO (NO ELIMINAR) -->
+    <!-- MODAL 4: CONFIRMAR DAR DE BAJA PRODUCTO -->
     <div v-if="showDeactivateModal && productToDeactivate" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4">
       <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 text-xs">
         <div class="flex items-center gap-3 border-b border-slate-100 pb-3">
@@ -748,7 +830,7 @@
             El producto <strong>NO se eliminará</strong> de la base de datos para no alterar el historial contable ni las ventas pasadas emitidas a SUNAT.
           </p>
           <p class="text-[11px] leading-relaxed">
-            Quedará marcado como <strong>"DADO DE BAJA"</strong> y será bloqueado automáticamente en los terminales POS de las tiendas para que los cajeros no lo puedan cobrar.
+            Quedará marcado como <strong>"DADO DE BAJA"</strong> y será bloqueado automáticamente en los terminales POS de las tiendas.
           </p>
         </div>
 
@@ -758,7 +840,7 @@
             v-model="deactivateReasonText"
             rows="2"
             class="w-full p-2.5 border border-slate-300 rounded-lg text-xs"
-            placeholder="Ej: Producto descontinuado por proveedor, cambio de presentación de envase, vencimiento"
+            placeholder="Ej: Producto descontinuado por proveedor, cambio de presentación"
             required
           ></textarea>
         </div>
@@ -774,7 +856,7 @@
           <button
             type="button"
             @click="confirmarBajaProducto"
-            :disabled="!deactivateReasonText.trim()"
+            :disabled="!deactivateReasonText.trim() || isSubmitting"
             class="px-4 py-2 font-bold bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white rounded-lg shadow-sm"
           >
             Confirmar Baja de Producto
@@ -819,10 +901,10 @@
             <div>
               <label class="block font-semibold text-slate-700 mb-1">Sede de Destino</label>
               <select v-model="transferForm.destBranchId" class="w-full p-2 border border-slate-300 rounded-lg text-xs" required>
-                <option 
-                  v-for="b in branchStore.branches" 
-                  :key="b.id" 
-                  :value="b.id" 
+                <option
+                  v-for="b in branchStore.branches"
+                  :key="b.id"
+                  :value="b.id"
                   :disabled="b.id === transferForm.originBranchId"
                 >
                   {{ b.name }}
@@ -837,25 +919,25 @@
               <input
                 type="number"
                 min="1"
+                step="1"
                 v-model.number="transferForm.quantity"
                 class="w-full p-2 border border-slate-300 rounded-lg text-xs font-mono font-bold"
                 required
               />
             </div>
             <div>
-              <label class="block font-semibold text-slate-700 mb-1">Responsable del Envío</label>
+              <label class="block font-semibold text-slate-700 mb-1">N° Guía de Remisión (Opcional)</label>
               <input
                 type="text"
-                v-model="transferForm.responsible"
-                class="w-full p-2 border border-slate-300 rounded-lg text-xs"
-                placeholder="Nombre del supervisor"
-                required
+                v-model="transferForm.guideNumber"
+                class="w-full p-2 border border-slate-300 rounded-lg text-xs font-mono"
+                placeholder="Ej: GR-001-000123"
               />
             </div>
           </div>
 
           <div class="p-3 bg-amber-50 border border-amber-200 rounded-lg text-[11px] text-amber-800">
-            Al confirmar, se emitirá una Guía de Remisión Interna y se descontará el stock inmediatamente de la sede origen.
+            Al confirmar, se descontará el stock inmediatamente de la sede origen y se acreditará en la sede destino.
           </div>
 
           <div class="flex items-center justify-end gap-2 pt-2">
@@ -868,16 +950,17 @@
             </button>
             <button
               type="submit"
-              class="px-5 py-2 font-black bg-slate-900 hover:bg-slate-800 active:bg-black text-white rounded-lg shadow-sm hover:shadow transition active:scale-95 cursor-pointer"
+              :disabled="isSubmitting"
+              class="px-5 py-2 font-black bg-slate-900 hover:bg-slate-800 active:bg-black disabled:opacity-50 text-white rounded-lg shadow-sm hover:shadow transition active:scale-95 cursor-pointer"
             >
-              Confirmar Traslado
+              {{ isSubmitting ? 'Trasladando...' : 'Confirmar Traslado' }}
             </button>
           </div>
         </form>
       </div>
     </div>
 
-    <!-- MODAL EXTRA DE DOBLE VERIFICACIÓN (SEGURIDAD PARA PREVENIR ERRORES INVOLUNTARIOS) -->
+    <!-- MODAL EXTRA DE DOBLE VERIFICACIÓN -->
     <ConfirmModal
       v-model="showConfirmModal"
       :title="confirmTitle"
@@ -892,7 +975,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue';
+import { ref, computed, onMounted } from 'vue';
+import { useAuthStore } from '../stores/authStore';
 import { useInventoryStore } from '../stores/inventoryStore';
 import { useBranchStore } from '../stores/branchStore';
 import { useToastStore } from '../stores/toastStore';
@@ -917,6 +1001,7 @@ import {
   XMarkIcon
 } from '@heroicons/vue/24/outline';
 
+const authStore = useAuthStore();
 const inventoryStore = useInventoryStore();
 const branchStore = useBranchStore();
 const toastStore = useToastStore();
@@ -925,6 +1010,7 @@ const selectedBranch = ref<string>('all');
 const searchQuery = ref<string>('');
 const categoryFilter = ref<string>('all');
 const statusFilter = ref<string>('all');
+const isSubmitting = ref<boolean>(false);
 
 // Modales operativos
 const showTransferModal = ref<boolean>(false);
@@ -941,7 +1027,7 @@ const confirmMessage = ref<string>('');
 const confirmDetails = ref<Record<string, string | number>>({});
 const confirmType = ref<'primary' | 'warning' | 'danger'>('primary');
 const confirmButtonText = ref<string>('Sí, estoy seguro');
-let pendingActionCallback: (() => void) | null = null;
+let pendingActionCallback: (() => Promise<void> | void) | null = null;
 
 function requestConfirmation(options: {
   title: string;
@@ -950,7 +1036,7 @@ function requestConfirmation(options: {
   details?: Record<string, string | number>;
   type?: 'primary' | 'warning' | 'danger';
   confirmText?: string;
-  onConfirm: () => void;
+  onConfirm: () => Promise<void> | void;
 }) {
   confirmTitle.value = options.title;
   confirmSubtitle.value = options.subtitle || 'Verificación requerida para evitar errores involuntarios';
@@ -962,16 +1048,22 @@ function requestConfirmation(options: {
   showConfirmModal.value = true;
 }
 
-function handleConfirmExecution() {
-  if (pendingActionCallback) {
-    pendingActionCallback();
-    pendingActionCallback = null;
+async function handleConfirmExecution() {
+  if (!pendingActionCallback) return;
+  const callback = pendingActionCallback;
+  pendingActionCallback = null;
+
+  isSubmitting.value = true;
+  try {
+    await callback();
+  } finally {
+    isSubmitting.value = false;
   }
 }
 
 // Estado para Ajuste Multi-Sede
 const selectedProductForAdjust = ref<RetailProduct | null>(null);
-const selectedBranchesForAdjust = ref<string[]>(['sede-miraflores', 'sede-san-isidro', 'sede-surco', 'sede-los-olivos']);
+const selectedBranchesForAdjust = ref<string[]>([]);
 const adjustMode = ref<'set' | 'add' | 'subtract'>('add');
 const adjustAmount = ref<number>(10);
 const adjustReasonText = ref<string>('Recepción de lote / ajuste de inventario');
@@ -1007,23 +1099,18 @@ const newProductForm = ref<{
   unit: 'Und',
   price: 5.00,
   cost: 3.50,
-  minStock: 20,
+  minStock: 10,
   isFastSale: false,
-  image: 'https://images.unsplash.com/photo-1548839140-29a749e1bc4e?auto=format&fit=crop&w=300&q=80',
-  stockByBranch: {
-    'sede-miraflores': 20,
-    'sede-san-isidro': 15,
-    'sede-surco': 15,
-    'sede-los-olivos': 20
-  }
+  image: '',
+  stockByBranch: {}
 });
 
 const transferForm = ref({
-  productId: 'prod-001',
-  originBranchId: 'sede-miraflores',
-  destBranchId: 'sede-san-isidro',
+  productId: '',
+  originBranchId: '',
+  destBranchId: '',
   quantity: 10,
-  responsible: 'Ing. Carlos Mendoza'
+  guideNumber: ''
 });
 
 const categories: ProductCategory[] = [
@@ -1036,6 +1123,29 @@ const categories: ProductCategory[] = [
   'Limpieza',
   'Golosinas'
 ];
+
+onMounted(async () => {
+  try {
+    await Promise.all([
+      branchStore.fetchBranches(),
+      inventoryStore.fetchProducts(true),
+      inventoryStore.fetchTransfers()
+    ]);
+
+    if (!authStore.isAdmin && authStore.userBranchId) {
+      selectedBranch.value = authStore.userBranchId;
+    }
+  } catch (err: any) {
+    toastStore.error('Error al cargar inventario', err.message || 'No se pudo conectar con el servidor.');
+  }
+});
+
+const totalTableColumns = computed(() => {
+  const baseCols = authStore.isAdmin ? 9 : 8;
+  return selectedBranch.value === 'all'
+    ? baseCols + branchStore.branches.length + 1
+    : baseCols + 2;
+});
 
 // Listas computadas
 const activeProductsList = computed(() => {
@@ -1054,8 +1164,8 @@ const totalValuation = computed(() => {
   return inventoryStore.products
     .filter(p => p.status !== 'de_baja')
     .reduce((acc, p) => {
-      const stock = selectedBranch.value === 'all' 
-        ? inventoryStore.getTotalStock(p) 
+      const stock = selectedBranch.value === 'all'
+        ? inventoryStore.getTotalStock(p)
         : (p.stockByBranch[selectedBranch.value] || 0);
       return acc + (stock * p.cost);
     }, 0);
@@ -1079,7 +1189,7 @@ const outOfStockCount = computed(() => {
 const tableFilteredProducts = computed(() => {
   return inventoryStore.products.filter(p => {
     const matchCat = categoryFilter.value === 'all' || p.category === categoryFilter.value;
-    const matchStatus = 
+    const matchStatus =
       statusFilter.value === 'all' ||
       (statusFilter.value === 'activo' && p.status !== 'de_baja') ||
       (statusFilter.value === 'de_baja' && p.status === 'de_baja');
@@ -1117,7 +1227,6 @@ function getStockOfProductIn(prodId: string, branchId: string): number {
 // 1. LÓGICA DE AJUSTE MULTI-SEDE
 function abrirAjusteMulti(prod: RetailProduct) {
   selectedProductForAdjust.value = prod;
-  // Si está filtrado por una sede específica, seleccionamos esa sede por defecto; sino, todas
   if (selectedBranch.value !== 'all') {
     selectedBranchesForAdjust.value = [selectedBranch.value];
   } else {
@@ -1156,43 +1265,47 @@ function ejecutarAjusteMulti() {
   }
 
   const prod = selectedProductForAdjust.value;
-  const branchesCount = selectedBranchesForAdjust.value.length;
-  const modeLabel = adjustMode.value === 'add' ? `Ingresar (+${adjustAmount.value})` : (adjustMode.value === 'subtract' ? `Restar (-${adjustAmount.value})` : `Fijar (= ${adjustAmount.value})`);
+  const targetBranches = [...selectedBranchesForAdjust.value];
+  const branchesCount = targetBranches.length;
+  const mode = adjustMode.value;
+  const amount = Number(adjustAmount.value);
+  const modeLabel = mode === 'add' ? `Ingresar (+${amount})` : (mode === 'subtract' ? `Restar (-${amount})` : `Fijar (= ${amount})`);
 
   requestConfirmation({
     title: '¿Está seguro de aplicar este ajuste de stock físico?',
     subtitle: 'Verificación obligatoria de inventario físico',
-    message: `Se aplicará la acción "${modeLabel}" sobre ${branchesCount} sedes de la cadena Urba Market E.I.R.L.`,
+    message: `Se aplicará la acción "${modeLabel}" sobre ${branchesCount} sede(s) de la cadena Urba Market E.I.R.L.`,
     details: {
       'Producto': prod.name,
       'SKU': prod.sku,
-      'Sedes afectadas': `${branchesCount} tiendas`,
+      'Sedes afectadas': `${branchesCount} tienda(s)`,
       'Operación': modeLabel,
       'Motivo': adjustReasonText.value
     },
     type: 'warning',
     confirmText: 'Sí, aplicar ajuste físico',
-    onConfirm: () => {
-      inventoryStore.adjustStockMulti(
-        prod.id,
-        selectedBranchesForAdjust.value,
-        adjustMode.value,
-        adjustAmount.value,
-        adjustReasonText.value
-      );
-
-      toastStore.success(
-        'Ajuste Multi-Sede Aplicado',
-        `Se modificó el stock de "${prod.name}" en ${branchesCount} sedes (${adjustMode.value.toUpperCase()} ${adjustAmount.value}).`
-      );
-
-      showAdjustMultiModal.value = false;
+    onConfirm: async () => {
+      try {
+        await inventoryStore.adjustStockMulti(prod.id, targetBranches, mode, amount);
+        toastStore.success(
+          'Ajuste Multi-Sede Aplicado',
+          `Se modificó el stock de "${prod.name}" en ${branchesCount} sede(s).`
+        );
+        showAdjustMultiModal.value = false;
+      } catch (err: any) {
+        toastStore.error('Error al ajustar stock', err.message);
+      }
     }
   });
 }
 
 // 2. LÓGICA DE NUEVO PRODUCTO
 function abrirNuevoProducto() {
+  const initialStocks: Record<string, number> = {};
+  branchStore.branches.forEach(b => {
+    initialStocks[b.id] = 0;
+  });
+
   newProductForm.value = {
     name: '',
     brand: '',
@@ -1202,15 +1315,10 @@ function abrirNuevoProducto() {
     unit: 'Und',
     price: 6.00,
     cost: 4.20,
-    minStock: 20,
+    minStock: 10,
     isFastSale: false,
-    image: 'https://images.unsplash.com/photo-1548839140-29a749e1bc4e?auto=format&fit=crop&w=300&q=80',
-    stockByBranch: {
-      'sede-miraflores': 25,
-      'sede-san-isidro': 20,
-      'sede-surco': 20,
-      'sede-los-olivos': 25
-    }
+    image: '',
+    stockByBranch: initialStocks
   };
   showNewProductModal.value = true;
 }
@@ -1221,37 +1329,42 @@ function guardarNuevoProducto() {
     return;
   }
 
+  const snapshot = {
+    name: newProductForm.value.name.trim(),
+    brand: newProductForm.value.brand.trim(),
+    sku: newProductForm.value.sku.trim(),
+    barcode: newProductForm.value.barcode.trim(),
+    category: newProductForm.value.category,
+    unit: newProductForm.value.unit,
+    price: Number(newProductForm.value.price),
+    cost: Number(newProductForm.value.cost),
+    minStock: Number(newProductForm.value.minStock),
+    isFastSale: Boolean(newProductForm.value.isFastSale),
+    image: newProductForm.value.image.trim(),
+    stockByBranch: { ...newProductForm.value.stockByBranch }
+  };
+
   requestConfirmation({
     title: '¿Está seguro de registrar este nuevo producto?',
     subtitle: 'Verificación para evitar duplicados en el catálogo corporativo',
-    message: 'El producto quedará registrado en el inventario con el precio, costo y stocks asignados a las sucursales.',
+    message: 'El producto quedará registrado en PostgreSQL con el precio, costo y stocks iniciales asignados.',
     details: {
-      'Producto': newProductForm.value.name,
-      'Marca': newProductForm.value.brand || 'Genérica',
-      'SKU / Código': newProductForm.value.sku,
-      'Precio Venta PVP': `S/ ${Number(newProductForm.value.price).toFixed(2)}`,
-      'Categoría': newProductForm.value.category
+      'Producto': snapshot.name,
+      'Marca': snapshot.brand || 'Genérica',
+      'SKU / Código': snapshot.sku,
+      'Precio Venta PVP': `S/ ${snapshot.price.toFixed(2)}`,
+      'Categoría': snapshot.category
     },
     type: 'primary',
     confirmText: 'Sí, registrar producto',
-    onConfirm: () => {
-      const prod = inventoryStore.addProduct({
-        name: newProductForm.value.name,
-        brand: newProductForm.value.brand,
-        sku: newProductForm.value.sku,
-        barcode: newProductForm.value.barcode,
-        category: newProductForm.value.category,
-        unit: newProductForm.value.unit,
-        price: Number(newProductForm.value.price),
-        cost: Number(newProductForm.value.cost),
-        minStock: Number(newProductForm.value.minStock),
-        isFastSale: Boolean(newProductForm.value.isFastSale),
-        image: newProductForm.value.image || 'https://images.unsplash.com/photo-1548839140-29a749e1bc4e?auto=format&fit=crop&w=300&q=80',
-        stockByBranch: { ...newProductForm.value.stockByBranch }
-      });
-
-      toastStore.success('Producto Creado', `"${prod.name}" se agregó exitosamente al catálogo.`);
-      showNewProductModal.value = false;
+    onConfirm: async () => {
+      try {
+        const prod = await inventoryStore.addProduct(snapshot);
+        toastStore.success('Producto Creado', `"${prod.name}" se agregó exitosamente al catálogo.`);
+        showNewProductModal.value = false;
+      } catch (err: any) {
+        toastStore.error('Error al crear producto', err.message);
+      }
     }
   });
 }
@@ -1266,8 +1379,23 @@ function abrirModificarProducto(prod: RetailProduct) {
 function guardarModificacionProducto() {
   if (!editingProduct.value) return;
 
+  const targetId = editingProduct.value.id;
   const prodName = editProductForm.value.name;
   const newPrice = Number(editProductForm.value.price);
+  const newCost = Number(editProductForm.value.cost);
+
+  const updates = {
+    name: editProductForm.value.name,
+    brand: editProductForm.value.brand,
+    sku: editProductForm.value.sku,
+    barcode: editProductForm.value.barcode,
+    category: editProductForm.value.category,
+    unit: editProductForm.value.unit,
+    price: newPrice,
+    cost: newCost,
+    minStock: Number(editProductForm.value.minStock),
+    image: editProductForm.value.image
+  };
 
   requestConfirmation({
     title: '¿Está seguro de guardar los cambios del producto?',
@@ -1275,29 +1403,21 @@ function guardarModificacionProducto() {
     message: `Confirma que los nuevos valores para "${prodName}" son correctos.`,
     details: {
       'Producto': prodName,
-      'SKU': editProductForm.value.sku,
+      'SKU': updates.sku,
       'Precio de Venta': `S/ ${newPrice.toFixed(2)}`,
-      'Costo': `S/ ${Number(editProductForm.value.cost).toFixed(2)}`,
-      'Categoría': editProductForm.value.category
+      'Costo': `S/ ${newCost.toFixed(2)}`,
+      'Categoría': updates.category
     },
     type: 'primary',
     confirmText: 'Sí, guardar cambios',
-    onConfirm: () => {
-      inventoryStore.updateProduct(editingProduct.value!.id, {
-        name: editProductForm.value.name,
-        brand: editProductForm.value.brand,
-        sku: editProductForm.value.sku,
-        barcode: editProductForm.value.barcode,
-        category: editProductForm.value.category,
-        price: newPrice,
-        cost: Number(editProductForm.value.cost),
-        minStock: Number(editProductForm.value.minStock),
-        image: editProductForm.value.image,
-        isFastSale: Boolean(editProductForm.value.isFastSale)
-      });
-
-      toastStore.info('Producto Actualizado', `Se guardaron los cambios de "${prodName}".`);
-      showEditProductModal.value = false;
+    onConfirm: async () => {
+      try {
+        await inventoryStore.updateProduct(targetId, updates);
+        toastStore.info('Producto Actualizado', `Se guardaron los cambios de "${prodName}".`);
+        showEditProductModal.value = false;
+      } catch (err: any) {
+        toastStore.error('Error al actualizar', err.message);
+      }
     }
   });
 }
@@ -1313,7 +1433,7 @@ function confirmarBajaProducto() {
   if (!productToDeactivate.value) return;
 
   const targetProd = productToDeactivate.value;
-  const reason = deactivateReasonText.value;
+  const reason = deactivateReasonText.value.trim();
 
   requestConfirmation({
     title: `¿Está seguro de dar de baja a "${targetProd.name}"?`,
@@ -1326,13 +1446,17 @@ function confirmarBajaProducto() {
     },
     type: 'danger',
     confirmText: 'Sí, dar de baja definitiva',
-    onConfirm: () => {
-      inventoryStore.toggleProductStatus(targetProd.id, reason);
-      toastStore.warning(
-        'Producto Dado de Baja',
-        `"${targetProd.name}" ha sido dado de baja. Ya no aparecerá en terminales POS para venta.`
-      );
-      showDeactivateModal.value = false;
+    onConfirm: async () => {
+      try {
+        await inventoryStore.toggleProductStatus(targetProd.id, reason);
+        toastStore.warning(
+          'Producto Dado de Baja',
+          `"${targetProd.name}" ha sido dado de baja. Ya no aparecerá en terminales POS.`
+        );
+        showDeactivateModal.value = false;
+      } catch (err: any) {
+        toastStore.error('Error al dar de baja', err.message);
+      }
     }
   });
 }
@@ -1349,57 +1473,81 @@ function reactivarProducto(prod: RetailProduct) {
     },
     type: 'primary',
     confirmText: 'Sí, reactivar producto',
-    onConfirm: () => {
-      inventoryStore.toggleProductStatus(prod.id);
-      toastStore.success('Producto Reactivado', `"${prod.name}" vuelve a estar activo y disponible en el POS.`);
+    onConfirm: async () => {
+      try {
+        await inventoryStore.toggleProductStatus(prod.id);
+        toastStore.success('Producto Reactivado', `"${prod.name}" vuelve a estar activo y disponible en el POS.`);
+      } catch (err: any) {
+        toastStore.error('Error al reactivar', err.message);
+      }
     }
   });
 }
 
 // 5. LÓGICA DE TRASLADO
 function abrirModalTraslado() {
-  if (activeProductsList.value.length > 0) {
-    transferForm.value.productId = activeProductsList.value[0].id;
-  }
+  const firstProduct = activeProductsList.value[0]?.id || '';
+  const firstBranch = branchStore.branches[0]?.id || '';
+  const secondBranch = branchStore.branches[1]?.id || firstBranch;
+
+  transferForm.value = {
+    productId: firstProduct,
+    originBranchId: firstBranch,
+    destBranchId: secondBranch,
+    quantity: 5,
+    guideNumber: `GR-${String(inventoryStore.transfers.length + 1).padStart(4, '0')}`
+  };
   showTransferModal.value = true;
 }
 
 function ejecutarTraslado() {
-  const prod = inventoryStore.products.find(p => p.id === transferForm.value.productId);
-  const originName = branchStore.getBranchName(transferForm.value.originBranchId);
-  const destName = branchStore.getBranchName(transferForm.value.destBranchId);
-  const qty = transferForm.value.quantity;
+  if (!transferForm.value.productId) {
+    toastStore.warning('Producto requerido', 'Selecciona un producto para trasladar.');
+    return;
+  }
+  if (transferForm.value.originBranchId === transferForm.value.destBranchId) {
+    toastStore.warning('Sedes inválidas', 'La sede de origen y destino deben ser diferentes.');
+    return;
+  }
+  if (!transferForm.value.quantity || transferForm.value.quantity <= 0) {
+    toastStore.warning('Cantidad inválida', 'Ingresa una cantidad mayor a 0.');
+    return;
+  }
+
+  const snapshot = { ...transferForm.value };
+  const prod = inventoryStore.products.find(p => p.id === snapshot.productId);
+  const originName = branchStore.getBranchName(snapshot.originBranchId);
+  const destName = branchStore.getBranchName(snapshot.destBranchId);
 
   requestConfirmation({
     title: '¿Está seguro de realizar este traslado de mercadería?',
     subtitle: 'Se emitirá una Guía de Remisión Interna entre sucursales',
-    message: `Se transferirán ${qty} unidades de "${prod?.name || 'Producto'}" desde ${originName} hacia ${destName}.`,
+    message: `Se transferirán ${snapshot.quantity} unidades de "${prod?.name || 'Producto'}" desde ${originName} hacia ${destName}.`,
     details: {
       'Producto': prod?.name || 'Ítem',
       'Sede de Origen': originName,
       'Sede de Destino': destName,
-      'Cantidad': `${qty} unidades`,
-      'Responsable': transferForm.value.responsible
+      'Cantidad': `${snapshot.quantity} unidades`,
+      'Guía': snapshot.guideNumber || 'Sin número'
     },
     type: 'primary',
     confirmText: 'Sí, confirmar traslado',
-    onConfirm: () => {
-      const success = inventoryStore.transferStock(
-        transferForm.value.originBranchId,
-        transferForm.value.destBranchId,
-        transferForm.value.productId,
-        transferForm.value.quantity,
-        transferForm.value.responsible
-      );
-
-      if (success) {
+    onConfirm: async () => {
+      try {
+        await inventoryStore.transferStock(
+          snapshot.originBranchId,
+          snapshot.destBranchId,
+          snapshot.productId,
+          snapshot.quantity,
+          snapshot.guideNumber
+        );
         toastStore.success(
           'Traslado Exitoso',
-          `Se transfirieron ${transferForm.value.quantity} unidades correctamente. Guía de remisión emitida.`
+          `Se transfirieron ${snapshot.quantity} unidades de "${prod?.name || 'producto'}" correctamente.`
         );
         showTransferModal.value = false;
-      } else {
-        toastStore.error('Stock Insuficiente', 'La sede origen no cuenta con la cantidad requerida.');
+      } catch (err: any) {
+        toastStore.error('Error en el Traslado', err.message);
       }
     }
   });

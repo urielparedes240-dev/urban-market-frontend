@@ -716,13 +716,13 @@
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100 text-slate-700">
-            <tr v-if="posStore.shiftHistory.length === 0">
+            <tr v-if="filteredShiftHistory.length === 0">
               <td colspan="10" class="py-6 text-center text-slate-400">
-                Aún no hay cierres de turno registrados en esta sesión.
+                Aún no hay cierres de turno registrados para el filtro seleccionado.
               </td>
             </tr>
             <tr
-              v-for="sh in posStore.shiftHistory"
+              v-for="sh in filteredShiftHistory"
               :key="sh.id"
               class="hover:bg-slate-50/80 transition"
             >
@@ -1038,41 +1038,59 @@ const turnosDisponibles = [
 ];
 
 onMounted(async () => {
-  if (!authStore.isAdmin) {
-    const active = await posStore.cargarTurnoActivo();
-    if (active) {
-      actualCashInput.value = active.expectedCash;
-    }
+  try {
+    await Promise.all([
+      branchStore.fetchBranches().catch(() => []),
+      posStore.cargarTurnos().catch(() => []),
+      !authStore.isAdmin
+        ? posStore.cargarTurnoActivo().then((active) => {
+            if (active) {
+              actualCashInput.value = active.expectedCash;
+            }
+          })
+        : Promise.resolve()
+    ]);
+  } catch (err: any) {
+    toastStore.error("Error de Sincronización", err.message || "No se pudo cargar el estado de caja.");
   }
 });
 
-// Lista real de cajas activas (sin datos ficticios)
+// Lista real de cajas activas desde PostgreSQL (sin datos ficticios)
 const activeBoxesList = computed(() => {
-  if (!posStore.activeShift) return [];
-  const sh = posStore.activeShift;
-  return [
-    {
-      id: sh.id,
-      branchId: String(sh.branchId),
-      branchName: sh.branchName,
-      terminalCode: `TERM-${String(sh.branchId).padStart(2, "0")}`,
-      cashierName: sh.cashierName,
-      turn: sh.turn,
-      openingTime: sh.openingTime,
-      initialCash: sh.initialCash,
-      cashSales: sh.cashSales,
-      cardSales: sh.cardSales,
-      yapePlinSales: sh.yapePlinSales,
-      expectedCash: sh.expectedCash,
-      status: sh.status,
-    },
-  ];
+  const source = authStore.isAdmin
+    ? posStore.openShifts
+    : (posStore.activeShift ? [posStore.activeShift] : []);
+
+  return source.map((sh) => ({
+    id: sh.id,
+    branchId: String(sh.branchId),
+    branchName: sh.branchName,
+    terminalCode: `TERM-${String(sh.branchId).padStart(2, "0")}`,
+    cashierName: sh.cashierName,
+    turn: sh.turn,
+    openingTime: sh.openingTime,
+    initialCash: sh.initialCash,
+    cashSales: sh.cashSales,
+    cardSales: sh.cardSales,
+    yapePlinSales: sh.yapePlinSales,
+    expectedCash: sh.expectedCash,
+    status: sh.status,
+  }));
 });
 
 const filteredBoxesList = computed(() => {
   if (adminBranchFilter.value === "all") return activeBoxesList.value;
   return activeBoxesList.value.filter(
     (b) => b.branchId === String(adminBranchFilter.value),
+  );
+});
+
+const filteredShiftHistory = computed(() => {
+  if (!authStore.isAdmin || adminBranchFilter.value === "all") {
+    return posStore.shiftHistory;
+  }
+  return posStore.shiftHistory.filter(
+    (sh) => String(sh.branchId) === String(adminBranchFilter.value),
   );
 });
 

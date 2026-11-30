@@ -598,7 +598,7 @@ const yapeCode = ref<string>('');
 const showSuccessTicketModal = ref<boolean>(false);
 
 const categoriasDisponibles: ProductCategory[] = [
-  'Bebidas', 'Abarrotes', 'Snacks', 'Lácteos', 'Panadería', 'Golosinas', 'Limpieza'
+  'Bebidas', 'Abarrotes', 'Snacks', 'Lácteos', 'Panadería', 'Frutas y Verduras', 'Golosinas', 'Limpieza'
 ];
 
 function handleKeydown(e: KeyboardEvent) {
@@ -643,7 +643,8 @@ const filteredProducts = computed(() => {
 });
 
 function getBranchStock(prod: RetailProduct): number {
-  return inventoryStore.getStockInBranch(prod, String(authStore.userBranchId));
+  const targetBranchId = posStore.activeShift?.branchId || authStore.userBranchId;
+  return inventoryStore.getStockInBranch(prod, String(targetBranchId));
 }
 
 function getStockBadgeClass(prod: RetailProduct) {
