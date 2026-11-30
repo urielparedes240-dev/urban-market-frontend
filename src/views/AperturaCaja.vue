@@ -633,15 +633,22 @@
             class="bg-white rounded-xl border border-slate-200 p-5 shadow-sm space-y-4 flex flex-col justify-between"
           >
             <div>
-              <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center justify-between">
-                <span class="flex items-center gap-1.5">
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
                   <ClockIcon class="w-4 h-4 text-slate-500" />
-                  Movimientos de este Turno
-                </span>
-                <span class="text-[10px] bg-slate-100 px-2 py-0.5 rounded text-slate-600 font-bold">
-                  {{ posStore.activeShift?.movements.length || 0 }} reg
-                </span>
-              </h3>
+                  <span>Movimientos</span>
+                  <span class="text-[10px] bg-slate-100 px-2 py-0.5 rounded text-slate-600 font-bold">
+                    {{ posStore.activeShift?.movements.length || 0 }}
+                  </span>
+                </h3>
+                <button
+                  type="button"
+                  @click="abrirModalMovimiento"
+                  class="px-2.5 py-1.5 rounded-lg bg-retail-600 hover:bg-retail-700 active:bg-retail-800 text-white text-[11px] font-bold shadow-xs transition cursor-pointer"
+                >
+                  + Ingreso / Retiro
+                </button>
+              </div>
 
               <div
                 v-if="!posStore.activeShift?.movements.length"
@@ -892,28 +899,106 @@
 
         <div class="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-slate-100">
           <button
+            type="button"
             @click="selectedReportToShow = null"
-            class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-lg text-xs cursor-pointer"
+            class="px-3.5 py-2 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 hover:border-slate-400 font-semibold rounded-lg text-xs transition cursor-pointer"
           >
             Cerrar Vista Previa
           </button>
 
           <button
-            @click="descargarPdfReporte"
-            class="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-bold rounded-lg text-xs flex items-center gap-1.5 shadow-sm cursor-pointer"
-          >
-            <ArrowDownTrayIcon class="w-4 h-4" />
-            <span>Descargar PDF</span>
-          </button>
-
-          <button
+            type="button"
             @click="imprimirReporte"
-            class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-lg text-xs flex items-center gap-1.5 shadow-sm cursor-pointer"
+            class="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white font-bold rounded-lg text-xs flex items-center gap-1.5 shadow-sm transition cursor-pointer"
           >
             <PrinterIcon class="w-4 h-4" />
-            <span>Imprimir Ticket Z</span>
+            <span>Imprimir / Guardar PDF (Ticket Z)</span>
           </button>
         </div>
+      </div>
+    </div>
+
+    <!-- MODAL DE INGRESO / RETIRO DE CAJA CHICA -->
+    <div
+      v-if="showMovementModal"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4"
+    >
+      <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 text-xs">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+          <h3 class="font-bold text-sm text-slate-900 flex items-center gap-2">
+            <BanknotesIcon class="w-5 h-5 text-retail-600" />
+            <span>Registrar Movimiento de Caja Chica</span>
+          </h3>
+          <button
+            type="button"
+            @click="showMovementModal = false"
+            class="text-slate-400 hover:text-slate-700 p-1 rounded-lg hover:bg-slate-100 transition cursor-pointer"
+          >
+            <XMarkIcon class="w-5 h-5" />
+          </button>
+        </div>
+
+        <form @submit.prevent="handleRegistrarMovimiento" class="space-y-4">
+          <div class="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              @click="movementForm.type = 'ingreso'"
+              class="py-2.5 px-3 rounded-lg font-bold text-xs border transition cursor-pointer"
+              :class="movementForm.type === 'ingreso' ? 'bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600 shadow-xs' : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-300'"
+            >
+              + Ingreso a Gaveta
+            </button>
+            <button
+              type="button"
+              @click="movementForm.type = 'retiro'"
+              class="py-2.5 px-3 rounded-lg font-bold text-xs border transition cursor-pointer"
+              :class="movementForm.type === 'retiro' ? 'bg-rose-600 hover:bg-rose-700 text-white border-rose-600 shadow-xs' : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-300'"
+            >
+              - Retiro / Pago
+            </button>
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Monto en Efectivo (S/) *</label>
+            <input
+              type="number"
+              step="0.10"
+              min="0.10"
+              v-model.number="movementForm.amount"
+              class="w-full px-3 py-2 border border-slate-300 rounded-lg font-mono font-bold text-base text-slate-900 focus:ring-2 focus:ring-retail-500 focus:outline-none"
+              placeholder="50.00"
+              required
+            />
+          </div>
+
+          <div>
+            <label class="block font-semibold text-slate-700 mb-1">Motivo / Descripción *</label>
+            <input
+              type="text"
+              v-model="movementForm.description"
+              class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs text-slate-800 focus:ring-2 focus:ring-retail-500 focus:outline-none"
+              :placeholder="movementForm.type === 'ingreso' ? 'Ej: Sencillo adicional entregado por administración' : 'Ej: Pago a proveedor de hielo / retiro de seguridad'"
+              required
+            />
+          </div>
+
+          <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+            <button
+              type="button"
+              @click="showMovementModal = false"
+              class="px-4 py-2 font-semibold text-slate-700 bg-white hover:bg-slate-100 border border-slate-300 hover:border-slate-400 rounded-lg transition cursor-pointer"
+            >
+              Cancelar
+            </button>
+            <button
+              type="submit"
+              :disabled="isSubmitting"
+              class="px-4 py-2 font-bold bg-retail-600 hover:bg-retail-700 disabled:opacity-50 text-white rounded-lg shadow-sm transition cursor-pointer"
+            >
+              {{ isSubmitting ? 'Registrando...' : 'Guardar Movimiento' }}
+            </button>
+          </div>
+        </form>
       </div>
     </div>
 
@@ -1030,6 +1115,12 @@ const actualCashInput = ref<number | null>(null);
 const closingNotes = ref<string>("");
 const selectedReportToShow = ref<ShiftTurnReport | null>(null);
 const showBreakdownModal = ref<boolean>(false);
+const showMovementModal = ref<boolean>(false);
+const movementForm = ref<{ type: 'ingreso' | 'retiro'; amount: number; description: string }>({
+  type: 'ingreso',
+  amount: 20,
+  description: ''
+});
 
 const turnosDisponibles = [
   { id: "mañana" as ShiftTurn, label: "Mañana", horario: "07:00 - 15:00", icon: SunIcon },
@@ -1233,14 +1324,44 @@ function previsualizarReporteZ(report: ShiftTurnReport) {
   selectedReportToShow.value = report;
 }
 
-function imprimirReporte() {
-  window.print();
+function abrirModalMovimiento() {
+  movementForm.value = { type: 'ingreso', amount: 20, description: '' };
+  showMovementModal.value = true;
 }
 
-function descargarPdfReporte() {
-  toastStore.success(
-    "Descarga de Reporte Z",
-    `Generando y descargando PDF para el turno ${selectedReportToShow.value?.turn} (${selectedReportToShow.value?.branchName}).`,
-  );
+async function handleRegistrarMovimiento() {
+  if (!movementForm.value.amount || movementForm.value.amount <= 0) {
+    toastStore.warning('Monto inválido', 'Ingresa un monto mayor a S/ 0.00.');
+    return;
+  }
+  if (!movementForm.value.description.trim()) {
+    toastStore.warning('Motivo requerido', 'Indica la descripción del movimiento.');
+    return;
+  }
+
+  isSubmitting.value = true;
+  try {
+    await posStore.registrarMovimientoCaja({
+      type: movementForm.value.type,
+      amount: Number(movementForm.value.amount),
+      description: movementForm.value.description
+    });
+    if (posStore.activeShift) {
+      actualCashInput.value = posStore.activeShift.expectedCash;
+    }
+    showMovementModal.value = false;
+    toastStore.success(
+      'Movimiento Registrado',
+      `Se registró un ${movementForm.value.type} de S/ ${Number(movementForm.value.amount).toFixed(2)} en caja.`
+    );
+  } catch (err: any) {
+    toastStore.error('Error en Movimiento', err.message);
+  } finally {
+    isSubmitting.value = false;
+  }
+}
+
+function imprimirReporte() {
+  window.print();
 }
 </script>

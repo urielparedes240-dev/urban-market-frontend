@@ -331,6 +331,23 @@
         </div>
 
         <div class="bg-slate-50 border-t border-slate-200 p-4 space-y-3 shrink-0">
+          <!-- Selector de Descuento Rápido -->
+          <div v-if="posStore.cart.length > 0" class="flex items-center justify-between gap-2 pb-1 border-b border-slate-200/80">
+            <span class="text-[11px] font-semibold text-slate-600">Descuento rápido:</span>
+            <div class="flex items-center gap-1">
+              <button
+                v-for="pct in [0, 5, 10, 15]"
+                :key="pct"
+                type="button"
+                @click="posStore.fastDiscountPercent = pct"
+                class="px-2 py-0.5 rounded text-[11px] font-bold border transition cursor-pointer"
+                :class="posStore.fastDiscountPercent === pct ? 'bg-amber-500 text-white border-amber-600 shadow-xs' : 'bg-white hover:bg-slate-100 text-slate-700 border-slate-300'"
+              >
+                {{ pct === 0 ? 'Sin desc.' : `${pct}%` }}
+              </button>
+            </div>
+          </div>
+
           <div class="space-y-1 text-xs text-slate-600">
             <div class="flex justify-between">
               <span>Op. Gravadas (Subtotal):</span>

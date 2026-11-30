@@ -200,6 +200,37 @@ export const usePosStore = defineStore('pos', () => {
     }
   }
 
+  // 1B. REGISTRAR MOVIMIENTO DE CAJA (Ingreso / Retiro)
+  async function registrarMovimientoCaja(payload: {
+    type: 'ingreso' | 'retiro';
+    amount: number;
+    description: string;
+  }) {
+    if (!activeShift.value) throw new Error('No hay turno abierto.');
+
+    isLoading.value = true;
+    try {
+      const response = await apiClient.post('caja/movimiento', {
+        type: payload.type,
+        amount: Number(payload.amount),
+        description: payload.description.trim(),
+        method: 'efectivo'
+      });
+
+      const created = mapBackendMovement(response.data.movement);
+      activeShift.value.movements.unshift(created);
+
+      const delta = payload.type === 'ingreso' ? Number(payload.amount) : -Number(payload.amount);
+      activeShift.value.expectedCash = Number((activeShift.value.expectedCash + delta).toFixed(2));
+      return created;
+    } catch (error: any) {
+      console.error('Error al registrar movimiento de caja:', error);
+      throw new Error(error.response?.data?.error || 'Error al registrar el movimiento en el servidor');
+    } finally {
+      isLoading.value = false;
+    }
+  }
+
   // 2. CIERRE DE CAJA
   async function cerrarCaja(payload: {
     actualCashCount: number;
@@ -428,6 +459,7 @@ export const usePosStore = defineStore('pos', () => {
     cargarTurnoActivo,
     cargarTurnos,
     abrirCaja,
+    registrarMovimientoCaja,
     cerrarCaja,
     addToCart,
     updateQuantity,
